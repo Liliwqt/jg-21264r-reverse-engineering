@@ -4,6 +4,7 @@
 
 Checkpoint recorded **2026-11-07**. Hardware results below are owner-reported physical observations; they were not independently reproduced by the agent.
 
+- Documentation (2026-11-09): README rewritten in plain language with a compact motor map and next steps; hardware status remains the 2026-11-07 checkpoint. Owner requested publication to `origin/main`; Git history identifies the resulting revision, verified remotely after push.
 - Original map: 12 continuity groups, four separate motor-output pairs, one 16 MHz crystal, and 47 recorded IC pins. U3 is removed; its map numbers identify empty footprint pads. The owner reports approximately 3.3 V still present at U1-1 relative to B−.
 - Standalone ESP32-S3 test: ESP-IDF 6.0.2 application built locally, flashed by the owner, and serial banner confirmed. GPIO4 started at 0 V; GPIO4 and GPIO5 each reached 3.18 V on command and returned to 0 V after their pulses.
 - RC control-path checks: U1/U2 pins 2/3/6/7 each measured 0 V powered and OL to B− in the requested unpowered resistance checks. All eight original control-lead-to-U3-pad pairs gave steady continuity after removal.
@@ -22,7 +23,7 @@ Checkpoint recorded **2026-11-07**. Hardware results below are owner-reported ph
 
 ## Active work
 
-None. `root-map-complete` editing and local verification closed by the dated 2026-11-07 entry below; the owner authorized publication to `origin/main`, checked remotely after push.
+None. `root-readme-edit` completed by the 2026-11-09 entry below.
 
 ## Changes
 
@@ -85,3 +86,9 @@ None. `root-map-complete` editing and local verification closed by the dated 202
 
 
 - 2026-11-07: Completed `root-map-complete` for the owner's requested reverse-engineering checkpoint publication. Marked **motor-control interface reverse engineered and bench-tested**: eight input paths and four separate output pairs mapped, U3 removed, all four channels have owner-reported working individual tests. Added `docs/completed-motor-map.md` as the construction reference; recorded the corrected M2 command-1 symptom, distinct 1 kΩ/8.90 kΩ path observations, later both-command success, M3 third-socket identification and both-command success, and M4 working report without inventing a socket number or detailed stopping/timing data. Updated README/current status, bench/measurement/hardware/interface/architecture/verification/motor-procedure/firmware documents, canonical state, map renderer, generated colored Markdown/ASCII/SVG views, and architecture caption. Preserved original continuity groups, motor output pairs, crystal references, numbering corrections, M1 measurements, and original board photographs. Owner will manually choose eight GPIOs to suit routing; exact board/pin checks, separate interface construction, independent four-channel firmware, combined operation, rated load/reset/disconnect/stop-mode/PWM/chassis/phone work remain next-stage. Original radio/LED/speaker circuits and manufacturer electrical specifications are outside this completed scope. Verification: live local `python3 tools/render_pin_map.py --check` passed three views/12 groups/four motor pairs/one crystal/47 IC pins; `git diff --check` passed. Python checks passed 65 local Markdown file targets, both SVG XML files, original JPEG hashes/sizes, ASCII encoding, original connectivity/M1 preservation, all eight input/four output mappings, M2/M3/M4 evidence fields, completion labels, resistor quantities, generator syntax, and unchanged firmware source. ImageMagick rendered both diagrams and the agent inspected them; no owner visual acceptance is claimed. Hardware results are owner-reported physical observations, not mocked or independently repeated. No firmware rebuild, device flash, agent-operated motor test, new-board fabrication, or unrelated workspace edit occurred. Live GitHub ref check confirmed parent `685d68f`; publish this checkpoint to `origin/main` and verify the resulting remote revision.
+
+
+- 2026-11-09: Completed `root-readme-edit`. Rewrote `README.md` with a shorter introduction, one motor-map/test table, concrete next steps, and concise documentation links. Removed repeated status paragraphs, the long checkpoint inventory, and the directory tree; retained photos, diagrams, test limits, power notes, and map-generation commands. Updated this log; no hardware or firmware changed. Verification: live local `python3 tools/render_pin_map.py --check` and `git diff --check` passed; Python checks passed all 19 README links/images, the four motor-map rows, recorded completion status, and the two-file edit scope. README reduced from 1,146 to 701 words. No mocked or new physical test was run. Changes remain local, uncommitted, and unpushed.
+
+
+- 2026-11-09: Prepared the README update for publication at the owner's request. Includes only `README.md` and `PROJECT_LOG.md`; no hardware or firmware change. Verification: live local `python3 tools/render_pin_map.py --check` passed for three views/47 recorded pins, all 19 README links/images resolved, and `git diff --check` passed. Live GitHub ref check matched local parent `824a7e7`. No mocked or new physical tests were run. Commit/push destination is `origin/main`; verify the resulting remote revision after push.
