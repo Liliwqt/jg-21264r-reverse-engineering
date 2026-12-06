@@ -12,11 +12,11 @@ Checkpoint recorded **2026-12-07**. Hardware observations are owner-reported; lo
 - Assembly: owner reports all 16 resistors and eight GPIO leads soldered. Photo/passive checks were skipped. Exact development-board model, GPIO3/46 strap/reset behavior, current/load limits and combined motor behavior remain unverified.
 - Original motor-control reverse engineering: 12 continuity groups, four separate output pairs, one 16 MHz crystal and 47 IC pins recorded. U3 is removed; its numbers denote empty footprint pads. Earlier individual M1–M4 tests, including M1 output +3.89/−3.89/0 V, remain documented. Original radio/LED/speaker behavior and manufacturer driver specifications are outside that completed milestone.
 - Next: owner flashes with RC battery disconnected, confirms `RC CAR REMOTE READY`, joins monitor-reported Wi-Fi and opens `http://192.168.4.1`. First combined-mode check uses clear/unloaded wheels. Physical phone connection, combined load, reset/disconnect behavior and assembled steering remain pending.
-- Publication: latest published revision is `d378612a48d62a2ff2f36e1f7e3799aa960cc445` on `origin/main` (`Liliwqt/jg-21264r-reverse-engineering`). The owner now requested publication of the completed RC controls and documentation to `origin/main`; remote verification is pending.
+- Publication: RC controls and documentation published as `9a56a35279a0403d1bacda0b9aad08ee8f699ac2` on `origin/main` (`Liliwqt/jg-21264r-reverse-engineering`) at the owner's request. Live remote-head verification matched the application commit. This log also records the publication; no physical phone/car verification is implied.
 
 ## Active work
 
-- `root-publish-rc-controls` (2026-12-07): publish the completed RC control firmware/documentation to `origin/main` at the owner's request. Only this hardware project's source/docs are included; unrelated untracked artifacts remain outside the commit. Ends with the dated publication entry and remote verification.
+None. `root-publish-rc-controls` is closed by the dated publication entry below. Flashing and physical phone/car checks remain with the owner.
 
 ## Changes
 
@@ -105,3 +105,6 @@ Checkpoint recorded **2026-12-07**. Hardware observations are owner-reported; lo
 
 
 - 2026-12-07: `root-publish-rc-controls` publication checkpoint requested by the owner. Prepared the completed RC arrow remote, retained PWM/phone/stop-only modes, state tests, GPIO/wiring progress and setup/architecture/bench documentation for `origin/main`. Verification: fresh local `python3 tools/render_pin_map.py --check`, `git diff --check`, built-image/source timestamps and unchanged original connectivity passed. Prior ESP-IDF build, four host suites and browser-harness results are recorded in the `root-phone-ready` entry; no new hardware, phone, flash or motor test is claimed. Only named hardware project files are included; unrelated untracked screenshots/browser projects remain excluded. Commit/push and remote confirmation follow this checkpoint.
+
+
+- 2026-12-07: Completed `root-publish-rc-controls`. Published application/documentation commit `9a56a35279a0403d1bacda0b9aad08ee8f699ac2` to `origin/main` at the owner's explicit request. Verification: live `git push origin main` succeeded and `git ls-remote --exit-code origin refs/heads/main` exactly matched local HEAD. The 31-file commit contains the RC arrow remote, retained bench/diagnostic firmware, tests, mapped wiring progress and documentation; unrelated untracked artifacts were excluded. Closed the active publication claim and refreshed this status in a follow-up log commit. No new flash, motor run, physical phone/AP check or hardware repair is claimed; remaining physical checks are unchanged.
