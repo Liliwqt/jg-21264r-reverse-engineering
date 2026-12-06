@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JG-21264R remote</title>
+<style>
+:root { color-scheme:light; --bg:#fafafa; --surface:#fff; --text:#0f172a; --muted:#475569; --border:#cbd5e1; --blue:#2563eb; --red:#dc2626; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,sans-serif; }
+main { max-width:480px; margin:auto; padding:24px 16px; }
+h1 { font-size:24px; line-height:1.3; margin:0; }
+p { margin:8px 0; }
+.subtitle,.note { color:var(--muted); }
+.status { margin:24px 0; padding:16px; background:var(--surface); border:1px solid var(--border); border-radius:8px; }
+#status { margin:0; font-weight:600; }
+#error { color:#b91c1c; }
+#error:empty { display:none; }
+fieldset { border:0; padding:0; margin:0 0 24px; }
+legend { font-weight:600; margin-bottom:8px; }
+.speeds { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+button,select { min-height:48px; padding:10px 8px; border:1px solid var(--border); border-radius:8px; font:inherit; color:var(--text); background:var(--surface); }
+button { cursor:pointer; font-weight:600; touch-action:manipulation; }
+button:focus-visible,select:focus-visible,summary:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+button[aria-pressed="true"] { color:var(--blue); border-color:var(--blue); background:#eff6ff; }
+button:disabled { color:#64748b; background:#f1f5f9; cursor:default; }
+.pad { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; max-width:344px; margin:0 auto; }
+.pad button { min-height:80px; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.pad .arrow { display:block; font-size:30px; line-height:1; margin-bottom:4px; }
+.pad .label { font-size:13px; }
+#forward { grid-column:2; }
+#left { grid-column:1; grid-row:2; }
+#stop { grid-column:2; grid-row:2; color:#fff; background:var(--red); border-color:var(--red); }
+#right { grid-column:3; grid-row:2; }
+#back { grid-column:2; grid-row:3; }
+.note { font-size:14px; margin-top:16px; }
+details { margin-top:24px; padding-top:16px; border-top:1px solid var(--border); }
+summary { cursor:pointer; min-height:48px; padding:8px 0; font-weight:600; }
+.mapping-row { display:grid; grid-template-columns:32px minmax(0,1fr) minmax(0,1fr); gap:8px; align-items:center; margin:8px 0; }
+.mapping-row select { width:100%; min-width:0; }
+.mapping-head { font-size:14px; color:var(--muted); }
+#save { width:100%; margin-top:8px; }
+</style>
+</head>
+<body>
+<main>
+<h1>JG-21264R</h1>
+<p class="subtitle">RC car remote</p>
+<section class="status" aria-label="Connection and drive status">
+<p id="status" role="status" aria-live="polite">Connecting…</p>
+<p id="detail">Waiting for the car.</p>
+<p id="error" role="alert"></p>
+</section>
+<fieldset id="speeds" disabled>
+<legend>Power</legend>
+<div class="speeds">
+<button type="button" data-duty="25" aria-pressed="false">25%</button>
+<button type="button" data-duty="50" aria-pressed="true">50%</button>
+<button type="button" data-duty="75" aria-pressed="false">75%</button>
+<button type="button" data-duty="100" aria-pressed="false">100%</button>
+</div>
+</fieldset>
+<div class="pad" role="group" aria-label="Drive controls" aria-describedby="hold-help">
+<button id="forward" data-drive="F" type="button" aria-label="Forward, hold to drive" disabled><span class="arrow" aria-hidden="true">↑</span><span class="label">Forward</span></button>
+<button id="left" data-drive="L" type="button" aria-label="Left, hold to turn" disabled><span class="arrow" aria-hidden="true">←</span><span class="label">Left</span></button>
+<button id="stop" type="button" aria-label="Stop all motors"><span class="arrow" aria-hidden="true">■</span><span class="label">Stop</span></button>
+<button id="right" data-drive="R" type="button" aria-label="Right, hold to turn" disabled><span class="arrow" aria-hidden="true">→</span><span class="label">Right</span></button>
+<button id="back" data-drive="B" type="button" aria-label="Reverse, hold to drive" disabled><span class="arrow" aria-hidden="true">↓</span><span class="label">Reverse</span></button>
+</div>
+<p id="hold-help" class="note">Hold an arrow to drive. Release to stop. Keyboard: arrow keys to drive, Space to stop.</p>
+<details>
+<summary>Wheel setup</summary>
+<p class="note">Provisional: M1/M3 left, M2/M4 right, A forward. Adjust after assembly, viewed from behind the car. Turns pause the inside wheels. Setup resets to these defaults when the ESP32 restarts.</p>
+<form id="mapping">
+<fieldset id="mapping-fields" disabled>
+<div class="mapping-row mapping-head" aria-hidden="true"><span></span><span>Side</span><span>Forward input</span></div>
+<div id="mapping-rows"></div>
+<button id="save" type="submit">Apply wheel setup</button>
+</fieldset>
+</form>
+</details>
+<p class="note">Power sets PWM duty, not measured speed. Keep wheels clear for the first test of this new combined drive mode.</p>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const names={S:'Stopped',F:'Forward',B:'Reverse',L:'Turning left',R:'Turning right'};
+let online=false,token='',sequence=0,duty=50,held=null,generation=0,saving=false,initialized=false;
+let board=null;
+for(let motor=1;motor<=4;motor++) {
+  const row=document.createElement('div'); row.className='mapping-row';
+  row.innerHTML=`<span>M${motor}</span><select id="side-${motor}" aria-label="M${motor} side"><option value="L">Left</option><option value="R">Right</option><option value="X">Unused</option></select><select id="forward-${motor}" aria-label="M${motor} forward input"><option value="A">A</option><option value="B">B</option></select>`;
+  byId('mapping-rows').append(row);
+}
+function render() {
+  for(const button of document.querySelectorAll('[data-drive]')) {
+    button.disabled=!online||saving;
+    button.setAttribute('aria-pressed',String(held?.direction===button.dataset.drive));
+  }
+  byId('speeds').disabled=!online||saving||!!held;
+  byId('mapping-fields').disabled=!online||saving||!!held;
+  for(const button of document.querySelectorAll('[data-duty]')) button.setAttribute('aria-pressed',String(+button.dataset.duty===duty));
+  byId('status').textContent=!online?'Disconnected':saving?'Applying setup…':names[board?.direction]||'Stopped';
+  byId('detail').textContent=online?`${duty}% power · release to stop`:'Join the car’s Wi-Fi and open 192.168.4.1.';
+}
+function cancelHold() { held=null; ++generation; }
+async function post(kind,value=duty,mapping='') {
+  if(!token) throw new Error('Waiting for the board.');
+  if(sequence>=4294967295) throw new Error('Restart the ESP32 to reset the command counter.');
+  const seq=++sequence;
+  const response=await fetch('/api/drive',{method:'POST',headers:{'X-Control-Token':token,'Content-Type':'text/plain'},body:`${seq},${kind},${value}${mapping}`,keepalive:kind==='S',signal:AbortSignal.timeout(800)});
+  if(!response.ok) throw new Error('The board rejected the command. Reload this page.');
+  return seq;
+}
+function disconnect(message) {
+  cancelHold(); online=false; byId('error').textContent=message; render();
+  if(token) post('S',0).catch(()=>{});
+}
+function stop() {
+  cancelHold(); render();
+  if(token) return post('S',0).catch(()=>disconnect('Connection lost. Controls disabled.'));
+}
+async function driveLoop(run) {
+  if(run!==generation||!held||!online) return;
+  try { await post(held.direction); }
+  catch(error) { if(run===generation) disconnect(error.message); return; }
+  if(run===generation&&held) setTimeout(()=>driveLoop(run),100);
+}
+function start(direction,source) {
+  if(!online||saving||held) return;
+  byId('error').textContent=''; held={direction,source}; const run=++generation; render(); driveLoop(run);
+}
+for(const button of document.querySelectorAll('[data-drive]')) {
+  button.addEventListener('pointerdown',event=>{
+    if(event.button!==0||held) return;
+    event.preventDefault(); button.setPointerCapture(event.pointerId);
+    start(button.dataset.drive,`pointer-${event.pointerId}`);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(type,event=>{
+    if(held?.source===`pointer-${event.pointerId}`) stop();
+  });
+  button.addEventListener('contextmenu',event=>event.preventDefault());
+  button.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!event.repeat) { event.preventDefault(); start(button.dataset.drive,'Enter'); }
+  });
+  button.addEventListener('keyup',event=>{ if(event.key==='Enter'&&held?.source==='Enter') stop(); });
+}
+const keys={ArrowUp:'F',ArrowDown:'B',ArrowLeft:'L',ArrowRight:'R'};
+window.addEventListener('keydown',event=>{
+  if(event.code==='Space') { event.preventDefault(); stop(); return; }
+  if(/INPUT|SELECT|TEXTAREA/.test(event.target.tagName)||event.ctrlKey||event.metaKey||event.altKey) return;
+  if(keys[event.key]) { event.preventDefault(); if(!event.repeat) start(keys[event.key],event.key); }
+});
+window.addEventListener('keyup',event=>{ if(held?.source===event.key) { event.preventDefault(); stop(); } });
+byId('stop').addEventListener('click',stop);
+for(const button of document.querySelectorAll('[data-duty]')) button.addEventListener('click',()=>{ stop(); duty=+button.dataset.duty; render(); });
+byId('mapping').addEventListener('submit',async event=>{
+  event.preventDefault(); if(!online||saving) return;
+  const mapping=Array.from({length:4},(_,i)=>byId(`side-${i+1}`).value+byId(`forward-${i+1}`).value);
+  if(!mapping.some(x=>x[0]==='L')||!mapping.some(x=>x[0]==='R')) { byId('error').textContent='Assign at least one motor to each side.'; return; }
+  stop(); saving=true; byId('error').textContent=''; render();
+  try {
+    const seq=await post('C',0,','+mapping.join(','));
+    const end=Date.now()+1500;
+    while(online&&(!board||board.processed<seq)&&Date.now()<end) await new Promise(resolve=>setTimeout(resolve,50));
+    if(!online||board.processed<seq||board.mapping.join(',')!==mapping.join(',')) throw new Error('Setup was not confirmed. Reload before driving.');
+  } catch(error) { disconnect(error.message); }
+  finally { saving=false; render(); }
+});
+window.addEventListener('blur',()=>{ if(held) stop(); });
+window.addEventListener('pagehide',stop);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); });
+async function poll() {
+  try {
+    const response=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(800)});
+    if(!response.ok) throw new Error('Board unavailable.');
+    const status=await response.json();
+    if(!Object.hasOwn(names,status.direction)||!Array.isArray(status.mapping)||status.mapping.length!==4||typeof status.token!=='string') throw new Error('Unexpected status.');
+    if(token&&token!==status.token) { cancelHold(); sequence=0; initialized=false; }
+    token=status.token; sequence=Math.max(sequence,status.sequence); board=status;
+    if(!initialized) {
+      for(let i=0;i<4;i++) { byId(`side-${i+1}`).value=status.mapping[i][0]; byId(`forward-${i+1}`).value=status.mapping[i][1]; }
+      initialized=true;
+    }
+    if(!online) { await post('S',0); byId('error').textContent=''; }
+    online=true;
+    if(status.blocked&&held) { stop(); byId('error').textContent='Drive stopped. Release, then press again.'; }
+    render();
+  } catch(error) { disconnect('Connection lost. Release the controls and reconnect.'); }
+}
+async function pollLoop() { if(!document.hidden) await poll(); setTimeout(pollLoop,250); }
+pollLoop();
+</script>
+</body>
+</html>

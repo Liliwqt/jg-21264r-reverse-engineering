@@ -1,5 +1,50 @@
 menu "JG-21264R bench test"
 
+config GPIO_BENCH_STOP_ONLY
+    bool "Stop-only diagnostic: all eight soldered inputs LOW"
+    default n
+    help
+        Overrides all other bench modes. No Wi-Fi, PWM, or HIGH commands.
+        GPIO pairs: 10/9, 46/3, 8/18, 17/16. Does not control reset/ROM states.
+        Disconnect RC battery and motors while flashing and checking inputs.
+
+config GPIO_BENCH_FOUR_MOTOR_PWM
+    bool "Enable four-motor PWM bench for soldered GPIO map"
+    default n
+    help
+        GPIO pairs: M1 10/9, M2 46/3, M3 8/18, M4 17/16.
+        One selected motor per armed 500 ms jog; duty 25/50/75/100 percent.
+        GPIO3/46 are strapping pins. Board-specific reset behavior and driver
+        PWM response still require physical tests. Keep RC battery unplugged
+        while flashing. This mode supersedes the original GPIO4/5 M1 mode.
+
+config GPIO_BENCH_PHONE_CONTROL
+    bool "Use Wi-Fi phone controls instead of serial motion commands"
+    depends on GPIO_BENCH_FOUR_MOTOR_PWM
+    default y
+    help
+        Enabled: phone UI controls motion; serial provides stop/status only.
+        Disabled: q/w/e/r select motors and a then 1/2 jog through serial.
+        Both transports retain the 500 ms pulse and fresh arming/cooldown.
+
+config GPIO_BENCH_CAR_CONTROL
+    bool "RC car arrow controls: hold to drive multiple motors"
+    depends on GPIO_BENCH_FOUR_MOTOR_PWM && GPIO_BENCH_PHONE_CONTROL
+    default n
+    help
+        Arrow pad and keyboard control. Defaults: M1/M3 left, M2/M4 right,
+        A forward. Wheel setup is adjustable in the browser for this boot.
+        Release, disconnect, or 350 ms without drive commands stops outputs.
+        This is combined drive mode, separate from the single-motor bench.
+
+config GPIO_BENCH_PWM_HZ
+    int "Four-motor bench PWM frequency (Hz)"
+    depends on GPIO_BENCH_FOUR_MOTOR_PWM
+    range 50 20000
+    default 1000
+    help
+        Experimental setting, not a verified 1818BM specification.
+
 config GPIO_BENCH_PIN_A
     int "Standalone test GPIO A"
     range 4 18
@@ -17,6 +62,7 @@ config GPIO_BENCH_PIN_B
 
 config GPIO_BENCH_MOTOR_TEST
     bool "Enable manually armed 500 ms M1 motor test"
+    depends on !GPIO_BENCH_FOUR_MOTOR_PWM
     default n
     help
         Requires the measured GPIO4/GPIO5 1k/10k interface and M1 socket.

@@ -1,5 +1,13 @@
 # ESP32-S3 bench firmware
 
+The ignored local SDK configuration selects the [RC car arrow remote](../../docs/phone-control.md): stop-only off, four-motor PWM on, phone control on, car control on. It preserves GPIO pairs 10/9, 46/3, 8/18, 17/16 and starts at 50% power.
+
+Keep the RC battery disconnected while flashing through UART. Serial Monitor prints **RC CAR REMOTE READY**, a `JG-21264R-XXXX` Wi-Fi name/password, and `http://192.168.4.1`. Join from the phone and hold an arrow to drive; release to stop. Use computer USB power until a suitable portable supply is available. The owner reported the preceding serial retest working; this combined mode has local verification and still needs a physical phone/car test.
+
+For a fresh configuration, enable four-motor PWM, Wi-Fi phone controls and **RC car arrow controls: hold to drive multiple motors** in menuconfig. Stop-only overrides every other mode. Disable car control for the previous single-motor phone bench; disable phone control too for the [serial retest](../../docs/four-motor-pwm.md#serial-retest-2026-12-07). Fresh defaults remain the standalone meter mode.
+
+## Earlier GPIO4/5 modes
+
 **For the standalone procedure below, use USB power and a multimeter only. Keep the RC board, its battery, all motors, and all other external wiring disconnected from the ESP32.** No external resistors are needed to measure a bare GPIO with the meter in DC-voltage mode.
 
 This ESP-IDF project starts GPIO4/5 LOW after application initialization and offers two build modes:
@@ -9,9 +17,9 @@ This ESP-IDF project starts GPIO4/5 LOW after application initialization and off
 | Standalone meter test | Default, `CONFIG_GPIO_BENCH_MOTOR_TEST` off | Original ten-second GPIO pulses; no motor attached |
 | First M1 experiment | Opt-in, `CONFIG_GPIO_BENCH_MOTOR_TEST=y` | Fresh `a` required for each 500 ms pulse; two-second software cooldown; GPIO4/5 only |
 
-The local SDK configuration now selects the **motor-test mode**, built locally and subsequently flashed by the owner. For a fresh configuration use `idf.py menuconfig` → **JG-21264R bench test → Enable manually armed 500 ms M1 motor test**. The [motor-bench procedure](../../docs/motor-bench.md) starts with flashing while RC battery and motors are unplugged, then requires a **MOTOR BENCH: 500 ms** banner. Do not attach a motor to the ten-second standalone mode.
+The earlier SDK configuration selected the **GPIO4/5 motor-test mode**, built locally and subsequently flashed by the owner. For a fresh configuration use `idf.py menuconfig` → **JG-21264R bench test → Enable manually armed 500 ms M1 motor test**. The [motor-bench procedure](../../docs/motor-bench.md) starts with flashing while RC battery and motors are unplugged, then requires a **MOTOR BENCH: 500 ms** banner. Do not attach a motor to the ten-second standalone mode.
 
-The existing physical measurements used the previous meter-test image; they are recorded in the [bench record](../../docs/bench-record.md). The new state machine has host command/time tests, plus owner-reported M1 motion in both directions and stopping after each pulse. On 2026-11-05 the owner reported M2 working after a connection repair with the same instructed GPIO4/5 bench pair, including a confirmed direct U1-6 wire and 1 kΩ series-path check. No firmware change or new flash was reported. As of 2026-11-07 the [motor-control mapping milestone](../../docs/completed-motor-map.md) is complete: M2/M3 explicitly work on both commands and M4 is reported working. The owner will select eight final GPIOs for a separate interface board; this program still drives only GPIO4/5. Exact physical pulse duration, rated load, reset transients, and simultaneous four-channel operation remain unverified. No steering, PWM, Wi-Fi, Bluetooth, or full vehicle-control stack is implemented.
+The existing physical measurements used the previous meter-test image; they are recorded in the [bench record](../../docs/bench-record.md). The new state machine has host command/time tests, plus owner-reported M1 motion in both directions and stopping after each pulse. On 2026-11-05 the owner reported M2 working after a connection repair with the same instructed GPIO4/5 bench pair, including a confirmed direct U1-6 wire and 1 kΩ series-path check. No firmware change or new flash was reported. As of 2026-11-07 the [motor-control mapping milestone](../../docs/completed-motor-map.md) is complete: M2/M3 explicitly work on both commands and M4 is reported working. The owner will select eight final GPIOs for a separate interface board; this program still drives only GPIO4/5. Exact physical pulse duration, rated load, reset transients, and simultaneous four-channel operation remain unverified. Those earlier GPIO4/5 modes have no vehicle mixing or radio control. The separate car mode above now implements PWM and Wi-Fi arrows.
 
 **The remaining instructions on this page describe standalone meter mode. For motor mode use the linked motor-bench procedure.**
 

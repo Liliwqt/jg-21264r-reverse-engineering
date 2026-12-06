@@ -1,5 +1,7 @@
 # JG-21264R motor-control reverse engineering — completed
 
+**2026-12-07 update:** the owner confirmed the serial retest banner and reported all motors working after instructions to raise duty to 50%. The local [RC arrow remote](phone-control.md) now uses the soldered eight-GPIO map with combined forward/reverse/turn controls, release/timeout stopping, and adjustable provisional wheel assignments. Its build, state tests and browser harness pass; flashing and physical phone/combined-drive tests remain pending. USB still powers the ESP32. GPIO3/46 reset behavior and the earlier M2 fault's cause remain unverified.
+
 Milestone completed **2026-11-07**, based on the owner's continuity measurements and physical bench reports. All eight motor-control inputs and all four output pairs have been mapped, the original U3 controller has been removed, and each channel has an owner-reported working test using the ESP32 bench setup. This is the completed motor-control map for building the replacement interface.
 
 ## Completed motor map

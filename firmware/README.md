@@ -1,17 +1,9 @@
 # Firmware
 
-ESP-IDF is the selected framework, matching the owner's existing VS Code extension setup.
+Open [firmware/gpio_bench](gpio_bench/README.md) in VS Code with ESP-IDF 6.0.2.
 
-## Bench application and modes
+The current local mode is the [phone RC remote](../docs/phone-control.md): press-and-hold touch/keyboard arrows, release-to-stop, 50% initial power and adjustable wheel assignments. It uses the soldered GPIO pairs M1 10/9, M2 46/3, M3 8/18, M4 17/16. The owner authorized provisional M1/M3 left, M2/M4 right, A-forward assignments while the car is disassembled.
 
-[Open the GPIO bench project](gpio_bench/README.md). It measures bare ESP32-S3 GPIO outputs using USB power and a multimeter. Default test GPIOs are 4 and 5, subject to checking the actual development-board header labels and onboard usage. The proposed and owner-measured M1 interface is documented separately in the bench record.
+Flash with RC battery disconnected; confirm **RC CAR REMOTE READY** and use the monitor's Wi-Fi name/password at `http://192.168.4.1`. Keep USB power for the ESP32 until suitable portable power is arranged. The new combined mode has local build/state/browser verification, with physical phone/car testing still pending. Individual motors were reported working in the preceding serial retest.
 
-The application starts both test outputs LOW. Default standalone mode requests one output for about ten seconds; opt-in `CONFIG_GPIO_BENCH_MOTOR_TEST=y` mode requires fresh arming for each 500 ms M1 pulse and a two-second software cooldown. The local motor-mode build and pure-C host guard tests passed; the owner has since flashed it and observed M1 staying still before arming, moving in opposite directions on `1`/`2`, and stopping after both pulses. Follow the [motor-bench procedure](../docs/motor-bench.md), including battery/motors unplugged during every upload. All four channels now have individual working reports using the sequential GPIO4/5 bench procedures; M2/M3 explicitly work on both commands, while M4 has a general working report. The [motor-control mapping milestone](../docs/completed-motor-map.md) is complete; firmware is unchanged. The owner will select eight final GPIOs before independent four-channel firmware is implemented. It provides only these bench experiments, with no full vehicle-control stack, PWM, Wi-Fi, or Bluetooth. For the standalone measurements, keep the salvaged board and motors physically disconnected. The later, separately guided no-motor-load RC input experiment and its resistor network are documented in the bench record; that experiment reused the same GPIO waveform without adding motor-control firmware.
-
-## Future RC-board integration
-
-The owner reports successful standalone command pulses: each GPIO reached 3.18 V and returned to 0 V. GPIO4 also measured 0 V at application startup. These are physical owner measurements, not agent-operated hardware tests.
-
-U3 removal and the post-removal 3.3 V reading are owner-reported in the [bench record](../docs/bench-record.md). A first-pair passive resistor network is assembled and measured; the owner has confirmed GPIO4/5-to-U3-pad-14/13 wiring and approximately 2.94 V input-node pulses returning to 0 V, with all motors disconnected. A validated electrical interface, input truth table, reset behavior, final GPIO-to-driver map, motor/socket/chassis mapping, and PWM behavior remain open. The measured input experiment does not expand this GPIO generator into motor-control firmware; the first U1-16/13 output pair has measured +3.89/−3.89/0 V for commands `1`/`2`/`0`, but loaded behavior and stop mode remain to be established.
-
-Future motor firmware should separate transport, command ownership/timeouts, motion logic, the measured JG-21264R adapter, and platform GPIO/PWM. The standalone bench program does not implement these motor-control boundaries or establish a safe direct connection without series resistors or external pulldowns.
+The single-motor serial/phone benches and stop-only diagnostic remain selectable. Earlier GPIO4/5 meter and motor modes remain for their historical procedures; they do not match the permanent eight-pin harness. Fresh defaults still select meter mode, which must not be used with motors. GPIO3/46 reset behavior, current/load limits, driver heating and chassis steering remain unverified.

@@ -284,3 +284,57 @@ The proposed socket check used U2-12 and U2-9 as separate output contacts. The o
 Motor-control reverse engineering is complete for the project's reuse scope: eight control inputs and four output pairs are mapped, U3 is removed, and M1–M4 each have an owner-reported individual working test. The [completed map](completed-motor-map.md) is the construction reference. These are physical owner reports, not simulated hardware or independent agent measurements; no simultaneous four-channel run is claimed.
 
 The owner will manually choose eight GPIOs for neat routing before building the separate resistor interface. Final GPIOs, the exact development-board pin availability, and completed interface-board fabrication are not supplied. Plan remains eight 1 kΩ series resistors, eight driver-side 10 kΩ pulldowns, and common B−/ESP32 ground. The current firmware drives only GPIO4/5; independent four-channel firmware, integrated checks, rated load, reset/stop mode, PWM, and phone control are next-stage work. The owner explicitly requested pushing this completed motor-control mapping checkpoint.
+
+
+## Permanent GPIO wiring and PWM mode — 2026-12-06
+
+The owner reports all four motors ready, 16 resistors placed, and the GPIO wiring soldered: M1 U1-2/3→GPIO10/9; M2 U1-6/7→GPIO46/3; M3 U2-2/3→GPIO8/18; M4 U2-6/7→GPIO17/16. The proposed change away from GPIO46/3 was not accepted; the owner is retaining the soldered map. ESP32-S3 supports output on these pins, but GPIO3/46 are strapping pins. The development-board model, new photo, and boot/reset measurements remain unavailable.
+
+The owner explicitly skipped the proposed photo and unpowered signal-resistance checks. No new readings, inspected resistor topology, ground wiring, or electrical pass is inferred. This is an owner-reported construction update, not a new motor result or confirmed simultaneous operation.
+
+Firmware now has an opt-in four-motor PWM bench mode for these assignments: one motor at a time, default 25% duty at 1,000 Hz, configurable frequency, 500 ms pulse, five-second arm window, and two-second cooldown. The current local ignored SDK configuration selects it. The pure-C controller reuses the existing pulse guard; changes of motor/duty disarm, active jogs cannot be extended/retargeted, and stop requests/queue overflow take precedence over queued motion. Old GPIO4/5 modes remain available. The [PWM guide](four-motor-pwm.md) records build/flash commands, serial keys, and limits. No device flash or new physical PWM test is claimed; driver response and temperature/current/stop/reset behavior still need testing.
+
+
+## Serial PWM banner and phone-control request — 2026-12-06
+
+The owner confirmed the **FOUR-MOTOR PWM BENCH: 500 ms | PWM 1000 Hz | default duty 25%** banner after the upload instructions. This confirms the owner-flashed serial image/banner only. The proposed powered all-motors-still check was not answered; no new PWM motion, startup voltage, or stop result is recorded.
+
+The owner then asked to unplug the computer and control from a phone. They have only a nominal 3.7 V battery, with no 5 V boost/USB module reported. They asked about 3.3 V VIN/VOUT labels; the exact board and power-pin meanings remain unconfirmed. No battery connection was authorized/performed by the agent. A raw cell must not feed a 3V3 pin; computer USB can remain as power while phone Wi-Fi supplies commands.
+
+The newer local firmware adds SoftAP and an embedded phone page, retaining the soldered map and individual armed PWM jogs. It stores a generated AP password, uses a per-boot request token, queues commands with processed-ticket status, and stops on Wi-Fi leave, missing browser polls, stale commands, or queue overflow. Serial becomes stop/status only in this mode. The [phone guide](phone-control.md) records setup, controls, power requirements, and test limits. Flash/real Wi-Fi/phone operation and portable-power setup remain pending.
+
+
+## Uncommanded M2 operation and stop-only diagnostic — 2026-12-06
+
+The owner reports M2 running without received signals and a motor that cannot be stopped. It is not yet established which firmware/banner is running, whether a stop command was acknowledged, how long motion persisted, or whether the problem occurs during reset versus after application startup. Instructions were to remove RC battery and ESP32 power; execution of the shutdown/isolation steps has not been separately confirmed.
+
+Owner measurements during the discussion:
+
+| Observation | Reporting limit |
+| --- | --- |
+| U1-6 to B− in requested unpowered resistance setup | Approximately 1 kΩ, explicitly confirmed; ESP32 remained connected or its isolation was not reported, so the value can include parallel paths and does not establish the pulldown's standalone value |
+| Resistor color confirmation | Owner says it matches/is correct; no explicit band sequence transcribed. Do not declare the resistor wrong from the in-circuit reading alone |
+| M3 motor path measured at its board-connected wires | About 6 kΩ; motor was not reported isolated. Possible wire/joint/brush/winding path issue remains unresolved |
+| M1/M2 motor path readings | 0.003, described as like probes touching; displayed units/range not confirmed, so do not convert to ohms or conclude a short |
+| Proposed M3 one-lead isolation test | No result supplied |
+| GPIO46 versus other outputs | Owner reports 0.06 V on GPIO46, others 0 V; reference, power state, sampling timing and command state unspecified |
+
+The owner asked to reset/check the code. An all-eight-inputs-LOW diagnostic was prepared, preserving the soldered map and phone/PWM source. It uses no radio/PWM/motion-command path, and it does not erase NVS. It only controls the pins after application startup; strapping/ROM behavior and physical driver inputs remain to be measured. A steady 60 mV is near ground, but the readings do not identify the cause or rule out pulses/wiring/driver faults. See the [stop-only procedure](four-motor-pwm.md#stop-only-diagnostic). No successful stop-only flash, new driver-input measurement, repaired connection, or resolved motor fault is claimed.
+
+
+## Later M2 measurements and retest request — 2026-12-07
+
+The owner corrected the U1-12↔B+ resistance report to 4.95 kΩ one way and 26.6 MΩ reversed, replacing the earlier supposed zero. Ranges and displayed units were discussed because manual 200k/2M/200M selections changed readings; the corrected numbers are owner interpretations, not independent measurements. On the stated 200M range, U1-9↔B− was reported as 12.2 MΩ and 2.3 MΩ reversed. Those reports do not establish a hard ohmic short or clear a powered driver fault.
+
+Powered owner readings, at different points in the diagnosis: U1-6 to B− initially approximately 0.006 V (U1-7 reported zero); M2 red U1-12/black U1-9 approximately +3.8 V; U1-1 to B− 3.36 V; M1 red U1-16/black U1-13 0 V. The owner later reported U1-6 at 3.3 V, then M2 measured 0 V on another power-up. The latter measurement's exact probe points and whether GPIO46 was physically isolated were asked but not confirmed. Do not combine the differing readings into a simultaneous input/output state or call the fault fixed.
+
+Unpowered U1-5↔U1-6 was clarified as 170 kΩ and 150 kΩ reversed, correcting the initial 150-ohm statement. No new photo, exact repair, completed isolated M3 motor test, or repeatable idle result was supplied.
+
+The owner now requests all-motor retests. A selectable serial transport was added to the eight-pin PWM runtime, with the same fixed 500 ms pulse/fresh-arm/cooldown rules. Stop-only is disabled in local configuration, four-motor PWM enabled, phone transport disabled. Phone source/settings and stop-only mode remain intact. The [serial retest procedure](four-motor-pwm.md#serial-retest-2026-12-07) starts with a new banner and all motors unplugged for idle-voltage checks; motor tests follow one at a time only if idle stays normal. No automatic multi-motor run or new physical success is claimed.
+
+
+## 2026-12-07: successful retest report and RC arrow controls
+
+The owner supplied the boot log for the serial retest image with GPIO pairs 10/9, 46/3, 8/18, 17/16 and 25% initial duty. Its repeated DISARMED messages showed motor selection without an armed pulse. After instructions to arm and jog, the owner reported beeping rather than clear motion. The next instruction was to press `+` once for 50% duty and retry. The owner then reported “all works” and requested phone controls. This is a general owner-reported successful retest after that instruction, not separate new measurements of each direction, stopping time, current, temperature or reset behavior. The original cause of M2's intermittent uncommanded motion remains unidentified.
+
+The owner clarified that the page should use RC-style arrows and authorized arbitrary wheel assignments because the car is still disassembled. Software defaults are M1/M3 left, M2/M4 right, A forward for each motor; these are not observed chassis positions or polarities. Wheel setup allows changes in RAM for the current boot. Combined drive is a new implementation with host/browser/build verification only; no new flash, physical phone connection or combined motor run is claimed. See [phone RC controls](phone-control.md).

@@ -1,6 +1,26 @@
 # System architecture
 
-**Architecture status:** proposed integration, dated 2026-11-07. This is a design boundary document, not a wiring schematic or a completed circuit.
+
+**2026-12-07 update:** the owner confirmed the serial retest banner and reported all motors working after instructions to raise duty to 50%. The local [RC arrow remote](phone-control.md) now uses the soldered eight-GPIO map with combined forward/reverse/turn controls, release/timeout stopping, and adjustable provisional wheel assignments. Its build, state tests and browser harness pass; flashing and physical phone/combined-drive tests remain pending. USB still powers the ESP32. GPIO3/46 reset behavior and the earlier M2 fault's cause remain unverified.
+
+## Current RC runtime
+
+```mermaid
+flowchart TD
+    PHONE[Phone arrow pad / keyboard] -->|Ordered drive commands while held| HTTP[SoftAP HTTP service]
+    HTTP -->|Token + bounded parser| QUEUE[Latest-command queue]
+    QUEUE --> TASK[Single output task]
+    CLOCK[10 ms tick / disconnect stop] --> TASK
+    TASK --> CORE[car_state: mixing, lease, direction delay]
+    CORE --> LEDC[Eight LEDC lanes, one input per motor]
+    LEDC --> DRIVERS[1k series + 10k pulldown / U1 + U2]
+    TASK --> SNAPSHOT[Locked status snapshot]
+    SNAPSHOT -->|HTTP status| PHONE
+```
+
+The output task owns motor state and LEDC writes. HTTP and console handlers submit commands or stop notifications. The radio service stores only its generated Wi-Fi password in NVS; wheel assignments remain in RAM. GPIO pairs are M1 10/9, M2 46/3, M3 8/18 and M4 17/16. The owner authorized provisional side/direction assignments; hardware wheel roles remain unmeasured. See [phone controls](phone-control.md) for the protocol, mode selection and physical-test limits.
+
+**Earlier architecture proposal (2026-11-07):** the sections below retain the original integration plan; the current car runtime is described in the phone-control guide. This is a design boundary document, not a wiring schematic or a completed circuit.
 
 The [motor-control reverse-engineering milestone](completed-motor-map.md) is complete: all eight inputs and four output pairs are mapped and each channel has an owner-reported working bench test. The permanent interface and full vehicle architecture below are the next stage.
 

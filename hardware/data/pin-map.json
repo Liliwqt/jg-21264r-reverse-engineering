@@ -5,12 +5,12 @@
   "numbering": "Owner working convention; physical pin-1 orientation not independently verified. Upper edge 16..9; lower edge 1..8.",
   "board_state": {
     "u3_removed": true,
-    "reported_date": "2026-11-07",
+    "reported_date": "2026-12-07",
     "evidence": "Owner reports complete removal and a clear pad inspection; no post-removal photo inspected by the agent.",
     "map_scope": "Connection groups and chip numbering preserve original board observations. U3 references now identify footprint pads, not an installed chip.",
     "post_removal_rail": "Owner confirms approximately 3.3 V at U1-1 relative to B-.",
     "esp32_connected": null,
-    "esp32_connection_status": "Latest guided bench sequence reused GPIO4/5 one channel at a time through 1 kOhm series/10 kOhm pulldown lanes for M1-M4. Owner reports all four working. M2 direct U1-6 A-wire confirmed. Current power/harness state and full permanent interface completion not specified; final eight GPIOs will be chosen by owner.",
+    "esp32_connection_status": "Owner reports eight GPIO assignments soldered: M1 10/9, M2 46/3, M3 8/18, M4 17/16; 16 resistors placed. Current power state and new wiring correctness not measured; proposed photo/passive checks explicitly skipped.",
     "first_pair_passive_interface": "Owner reports two 1 kOhm series resistors and two 10 kOhm pulldowns at U3 pads 14/13 assembled and expected 10/11/20 kOhm checks matched; see docs/bench-record.md.",
     "first_pair_input_test": "Owner reports 3.3 V at U1-1 with both boards powered, both input pads idle near 0 V, pad 14 at 2.94 V on command 1 returning to 0 V, and pad 13 reported same on command 2. First output-pair measurements are recorded separately.",
     "first_pair_output_test": {
@@ -43,7 +43,7 @@
       "stop_mode": "Coast versus active brake unresolved."
     },
     "assembly_plan": {
-      "status": "Motor-control mapping and individual tests complete. Owner will build a separate interface board and manually select GPIOs for convenient solder routing; construction completion not reported.",
+      "status": "Owner reports 16 resistors placed and eight GPIO assignments soldered; electrical/photo/passive verification skipped.",
       "u3_signal_pads": [
         14,
         13,
@@ -64,10 +64,10 @@
         "pulldown": 8
       },
       "existing_resistor_quantities": {
-        "series": 2,
-        "pulldown": 2
+        "series": 8,
+        "pulldown": 8
       },
-      "esp32_gpio_assignment": "Final eight GPIOs to be manually selected by owner and checked against exact development board. GPIO4/5 remain the reusable sequential bench pair, not final four-channel assignments.",
+      "esp32_gpio_assignment": "Owner-soldered M1 10/9, M2 46/3, M3 8/18, M4 17/16; retained strapping GPIO3/46. Exact board/reset behavior not verified.",
       "functional_scope": "All four channels have owner-reported working individual tests; M1 has detailed direction/stop evidence, M2/M3 explicitly work on both commands, M4 has a general working report.",
       "reference": "docs/interface-board.md",
       "unused_u3_pads": [
@@ -81,8 +81,8 @@
         16
       ],
       "unused_pad_policy": "Keep pads separate and available; not connected by motor-only interface, not declared unusable. Future LED investigation may use pad 8 after verification.",
-      "construction_confirmation": "Owner plans to proceed with a separate interface board; no completed new board or full permanent harness claimed.",
-      "existing_resistor_quantities_evidence": "Two of each recorded on 2026-11-02; later M2 wiring does not establish whether parts were reused or the inventory increased."
+      "construction_confirmation": "Owner reports placement and soldering; not photo-inspected or passively measured by agent.",
+      "existing_resistor_quantities_evidence": "Owner reports 16 resistors placed after the eight-of-each plan; individual values/topology not remeasured."
     },
     "second_motor_test": {
       "motor": "M2",
@@ -172,7 +172,7 @@
         "M4"
       ],
       "reference": "docs/completed-motor-map.md",
-      "next_stage": "Owner selects eight GPIOs to suit routing; check exact board and assignments, construct permanent resistor interface, update firmware, then verify integrated operation.",
+      "next_stage": "Owner GPIO choices and resistor placement now reported. Build/flash new PWM bench, verify permanent wiring/startup and one-motor PWM response, then integrated behavior.",
       "outside_scope": [
         "Full non-motor circuit reverse engineering",
         "Manufacturer pinout and electrical ratings",
@@ -183,6 +183,189 @@
         "PWM and smartphone control",
         "Chassis/wheel assignment"
       ]
+    },
+    "permanent_gpio_wiring": {
+      "reported_date": "2026-12-06",
+      "status": "Owner reports soldered GPIO connections and all 16 resistors placed.",
+      "map": [
+        {
+          "motor": "M1",
+          "inputs": [
+            "U1-2",
+            "U1-3"
+          ],
+          "gpios": [
+            10,
+            9
+          ]
+        },
+        {
+          "motor": "M2",
+          "inputs": [
+            "U1-6",
+            "U1-7"
+          ],
+          "gpios": [
+            46,
+            3
+          ]
+        },
+        {
+          "motor": "M3",
+          "inputs": [
+            "U2-2",
+            "U2-3"
+          ],
+          "gpios": [
+            8,
+            18
+          ]
+        },
+        {
+          "motor": "M4",
+          "inputs": [
+            "U2-6",
+            "U2-7"
+          ],
+          "gpios": [
+            17,
+            16
+          ]
+        }
+      ],
+      "exact_development_board": null,
+      "strapping_gpio_pins": [
+        3,
+        46
+      ],
+      "photo_and_passive_checks": "Proposed checks explicitly skipped by owner; no values or photo supplied.",
+      "powered_permanent_wiring_test": "Owner reports all works during 2026-12-07 serial retest; detailed per-channel/restart/load results not supplied."
+    },
+    "four_motor_pwm_firmware": {
+      "mode": "CONFIG_GPIO_BENCH_FOUR_MOTOR_PWM=y in ignored local sdkconfig; fresh default off",
+      "pulse_ms": 500,
+      "default_duty_percent": 50,
+      "duty_steps_percent": [
+        25,
+        50,
+        75,
+        100
+      ],
+      "pwm_hz": 1000,
+      "pwm_frequency_evidence": "Experimental, not validated for 1818BM.",
+      "one_motor_at_a_time": true,
+      "device_flashed": "Owner confirms SERIAL RETEST READY boot log; newer arrow remote not yet flashed.",
+      "physical_pwm_results": "General all-works owner report after the instruction to select 50% duty; no new waveform/current/timing measurements.",
+      "reference": "docs/four-motor-pwm.md",
+      "locally_built": true,
+      "host_state_tests": "Passed all four motors, both directions, four duty settings, arming/timeout/cooldown/stop and single-active-lane scenarios. Simulated state/duty plan only; no GPIO or motor measurements."
+    },
+    "phone_control_firmware": {
+      "status": "RC arrow remote selected locally; previous single-motor phone bench preserved. New arrow mode not yet flashed/physically tested.",
+      "transport": "ESP32 SoftAP and embedded HTTP page; one Wi-Fi station",
+      "url": "http://192.168.4.1",
+      "network_name": "JG-21264R- plus MAC suffix",
+      "password": "Generated per-device, stored in NVS, printed in monitor; actual value not recorded here.",
+      "motion": "Hold forward/reverse/left/right for combined motor control; release stops. Default 50% power; provisional configurable left/right/A/B assignments.",
+      "stopping": "Release/Stop/Space, page hide/focus loss, Wi-Fi departure, 350 ms drive-command timeout requiring release, 200 ms command age rejection, sequence-ordered stop; 50 ms direction-change LOW interval.",
+      "physical_test": null,
+      "reference": "docs/phone-control.md",
+      "locally_built": true,
+      "local_verification": "ESP-IDF build, strict host state/parser tests and real-page browser harness checked; simulated transport, no physical AP/GPIO/car evidence."
+    },
+    "portable_esp32_power": {
+      "available": "Owner reports only nominal 3.7 V battery; no 5 V boost/USB module.",
+      "board_model": null,
+      "status": "Unresolved; retain computer USB power for phone-control testing.",
+      "restriction": "Raw cell not connected to 3V3; exact VIN/VOUT labels not verified."
+    },
+    "active_motor_fault": {
+      "reported_date": "2026-12-06",
+      "status": "Owner reports all motors working after the 2026-12-07 serial retest and instructions to select 50% duty. Original cause/repair unidentified; long-term/reset behavior not established.",
+      "gpio46_volts_reported": 0.06,
+      "gpio46_reading_conditions": "Reference/power/timing/command conditions not specified.",
+      "u1_6_to_b_minus_ohms_reported": 1000,
+      "pulldown_measurement_limit": "In-circuit reading; ESP isolation not confirmed. No wrong resistor value inferred.",
+      "m3_board_connected_motor_ohms_reported": 6000,
+      "m1_m2_motor_display_reported": "0.003 like probes touching; units unconfirmed.",
+      "isolated_motor_result": null,
+      "reference": "docs/bench-record.md",
+      "later_reports_2026_12_07": {
+        "u1_12_to_b_plus_resistance": "Owner correction: 4.95 kOhm and 26.6 MOhm reversed, not zero; manual-range reporting discussed.",
+        "u1_9_to_b_minus_resistance": "Owner reports 12.2 MOhm and 2.3 MOhm reversed with 200M selected.",
+        "u1_5_to_u1_6_resistance": "Owner correction: 170 kOhm and 150 kOhm reversed, not 150 Ohm.",
+        "earlier_u1_6_to_b_minus_volts": 0.006,
+        "m2_output_volts_reported": 3.8,
+        "u1_1_logic_volts": 3.36,
+        "m1_idle_output_volts": 0,
+        "later_u1_6_to_b_minus_volts": 3.3,
+        "latest_m2_idle_report": "0 V on another power-up; exact probe points and GPIO46 isolation not confirmed.",
+        "measurement_limit": "Different readings at different times; not a simultaneous state or proof of repair."
+      }
+    },
+    "stop_only_diagnostic": {
+      "mode": "Available CONFIG_GPIO_BENCH_STOP_ONLY option; local selection now disabled for serial retesting.",
+      "pins": [
+        10,
+        9,
+        46,
+        3,
+        8,
+        18,
+        17,
+        16
+      ],
+      "behavior": "Preload LOW, enable input/output with pulldowns, reassert all LOW every 20 ms; no Wi-Fi/PWM/motion commands.",
+      "reset_scope": "Application only; no ROM/reset-state guarantee.",
+      "nvs_erased": false,
+      "flashed": null,
+      "physical_result": null,
+      "reference": "docs/four-motor-pwm.md#stop-only-diagnostic",
+      "locally_built": true
+    },
+    "serial_retest": {
+      "requested_date": "2026-12-07",
+      "status": "Owner boot log confirms flashed serial retest; owner subsequently reports all works after instructions to raise requested duty from 25% to 50%. No separate new per-channel checklist.",
+      "modes": {
+        "stop_only": false,
+        "four_motor_pwm": true,
+        "phone_control": false
+      },
+      "motor_select_keys": {
+        "q": "M1",
+        "w": "M2",
+        "e": "M3",
+        "r": "M4"
+      },
+      "pulse_ms": 500,
+      "default_duty_percent": 25,
+      "policy": "Idle voltage checks with all motors unplugged, then one motor per manual armed jog. No automatic sweep.",
+      "reference": "docs/four-motor-pwm.md#serial-retest-2026-12-07",
+      "locally_built": true,
+      "host_state_tests": "Passed simulated control-state suites; physical result is separately owner-reported.",
+      "device_banner_confirmed": true,
+      "owner_result": "General successful retest report; exact individual duty/stop/reset measurements not supplied."
+    },
+    "rc_car_control": {
+      "requested_date": "2026-12-07",
+      "configuration": "CONFIG_GPIO_BENCH_CAR_CONTROL=y; stop-only disabled",
+      "default_power_percent": 50,
+      "default_left_motors": [
+        "M1",
+        "M3"
+      ],
+      "default_right_motors": [
+        "M2",
+        "M4"
+      ],
+      "default_forward_input": "A",
+      "assignment_evidence": "Owner authorized arbitrary assignments while disassembled; not measured wheel mapping.",
+      "wheel_setup_persistence": "RAM only; defaults on restart.",
+      "turn_behavior": "Outside side forward, inside side LOW",
+      "drive_timeout_ms": 350,
+      "direction_change_interval_ms": 50,
+      "physical_test": null,
+      "reference": "docs/phone-control.md"
     }
   },
   "chips": [

@@ -1,5 +1,7 @@
 # Individual motor-channel bench experiments
 
+**2026-12-07 update:** the owner confirmed the serial retest banner and reported all motors working after instructions to raise duty to 50%. The local [RC arrow remote](phone-control.md) now uses the soldered eight-GPIO map with combined forward/reverse/turn controls, release/timeout stopping, and adjustable provisional wheel assignments. Its build, state tests and browser harness pass; flashing and physical phone/combined-drive tests remain pending. USB still powers the ESP32. GPIO3/46 reset behavior and the earlier M2 fault's cause remain unverified.
+
 **Current status: the owner flashed the 500 ms mode and confirmed that M1 moved in both directions and stopped after each pulse.** Powered startup stayed still. Exact pulse duration and current were not measured. The owner later reported M2 working after a connection repair on 2026-11-05. As of 2026-11-07 all four channels have owner-reported working tests; M2/M3 explicitly work on both commands and M4 has a general working report. The procedure below retains the M1 pin references; the [completed map](completed-motor-map.md) gives each channel. Rated load, reset behavior, PWM, and phone control remain unverified or unimplemented. See the latest [bench record](bench-record.md) for the physical reports.
 
 ## Recorded prerequisites

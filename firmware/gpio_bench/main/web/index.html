@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JG-21264R controls</title>
+<style>
+:root { color-scheme: light; --background:#fafafa; --surface:#fff; --primary:#2563eb; --text:#0f172a; --muted:#475569; --border:#cbd5e1; --danger:#dc2626; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--background); color:var(--text); font:16px/1.5 system-ui,sans-serif; }
+main { max-width:560px; margin:0 auto; padding:24px 16px; }
+h1 { margin:0; font-size:24px; line-height:1.3; }
+p { margin:8px 0 0; }
+.subtitle,.note { color:var(--muted); }
+.status { margin:24px 0; padding:16px; border:1px solid var(--border); border-radius:8px; background:var(--surface); }
+#status { margin:0; font-weight:600; }
+#error { color:#b91c1c; min-height:24px; }
+fieldset { margin:0 0 24px; padding:0; border:0; }
+legend { margin-bottom:8px; font-weight:600; }
+.row { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+button { min-height:48px; padding:10px 8px; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); font:inherit; font-weight:600; cursor:pointer; touch-action:manipulation; }
+button[aria-pressed="true"] { border-color:var(--primary); color:var(--primary); background:#eff6ff; }
+button:focus-visible { outline:3px solid var(--primary); outline-offset:3px; }
+button:disabled { color:#64748b; background:#f1f5f9; cursor:default; }
+#arm { width:100%; background:var(--primary); border-color:var(--primary); color:#fff; }
+#arm:disabled { background:#e2e8f0; border-color:var(--border); color:#64748b; }
+.directions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 16px; }
+#stop { width:100%; min-height:56px; background:var(--danger); border-color:var(--danger); color:#fff; }
+.note { margin-top:16px; font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+<h1>JG-21264R</h1>
+<p class="subtitle">Motor controls</p>
+<section class="status" aria-label="Connection and motor status">
+<p id="status" role="status" aria-live="polite">Connecting…</p>
+<p id="detail">Waiting for the board.</p>
+<p id="error" role="alert"></p>
+</section>
+<fieldset id="motors" disabled>
+<legend>Motor</legend>
+<div class="row">
+<button type="button" data-motor="1" aria-pressed="false">M1</button>
+<button type="button" data-motor="2" aria-pressed="false">M2</button>
+<button type="button" data-motor="3" aria-pressed="false">M3</button>
+<button type="button" data-motor="4" aria-pressed="false">M4</button>
+</div>
+</fieldset>
+<fieldset id="duties" disabled>
+<legend>Duty cycle</legend>
+<div class="row">
+<button type="button" data-duty="25" aria-pressed="false">25%</button>
+<button type="button" data-duty="50" aria-pressed="false">50%</button>
+<button type="button" data-duty="75" aria-pressed="false">75%</button>
+<button type="button" data-duty="100" aria-pressed="false">100%</button>
+</div>
+</fieldset>
+<button type="button" id="arm" disabled>Arm selected motor</button>
+<div class="directions">
+<button type="button" id="direction-a" disabled>Direction A</button>
+<button type="button" id="direction-b" disabled>Direction B</button>
+</div>
+<button type="button" id="stop">Stop all motors</button>
+<p class="note">One motor at a time. Each jog lasts 0.5 seconds, followed by a 2-second cooldown. Arm again before the next jog. Duty cycle is not a measured speed.</p>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+let state = null, online = false, busy = false, token = '', stopping = false;
+let latestPoll = 0, actionGeneration = 0;
+const pending = new Map();
+const states = {DISARMED:'Disarmed', ARMED:'Armed', PULSE:'Running', COOLDOWN:'Cooling down'};
+function render() {
+  const ready = online && state && !busy && !stopping;
+  const editable = ready && (state.phase === 'DISARMED' || state.phase === 'ARMED');
+  byId('motors').disabled = !editable;
+  byId('duties').disabled = !editable;
+  byId('arm').disabled = !ready || state.phase !== 'DISARMED';
+  byId('direction-a').disabled = byId('direction-b').disabled = !ready || state.phase !== 'ARMED';
+  for (const button of document.querySelectorAll('[data-motor]')) button.setAttribute('aria-pressed', String(!!state && +button.dataset.motor === state.motor));
+  for (const button of document.querySelectorAll('[data-duty]')) button.setAttribute('aria-pressed', String(!!state && +button.dataset.duty === state.duty));
+  byId('status').textContent = !online ? 'Disconnected' : busy ? 'Sending…' : states[state.phase];
+  byId('detail').textContent = state && online ? `M${state.motor} · ${state.duty}% duty` : 'Connect to the board’s Wi-Fi, then reopen this page.';
+}
+function fail(message) {
+  online = false;
+  byId('error').textContent = message;
+  for (const entry of pending.values()) entry.reject(new Error(message));
+  pending.clear();
+  render();
+}
+async function poll() {
+  const request = ++latestPoll;
+  try {
+    const response = await fetch('/api/status', {cache:'no-store', signal:AbortSignal.timeout(1200)});
+    if (!response.ok) throw new Error('Board unavailable.');
+    const received = await response.json();
+    if (request !== latestPoll) return;
+    if (!Object.hasOwn(states, received.phase)) throw new Error('Unexpected board status.');
+    if (token && token !== received.token) {
+      ++actionGeneration;
+      for (const entry of pending.values()) entry.reject(new Error('Board restarted. Select and arm again.'));
+      pending.clear();
+    }
+    state = received;
+    token = state.token;
+    if (!online) byId('error').textContent = '';
+    online = true;
+    for (const [ticket, entry] of pending) {
+      if (state.ticket >= ticket) { entry.resolve(); pending.delete(ticket); }
+    }
+    render();
+  } catch (error) { fail('Connection lost. Controls disabled.'); }
+}
+async function send(command) {
+  const generation = actionGeneration;
+  const response = await fetch('/api/command', {method:'POST', headers:{'X-Control-Token':token,'Content-Type':'text/plain'}, body:command, signal:AbortSignal.timeout(1200)});
+  if (!response.ok) throw new Error('Command rejected. Reconnect and try again.');
+  const {ticket} = await response.json();
+  if (generation !== actionGeneration) throw new Error('Stopped.');
+  if (!ticket) return;
+  if (state && state.ticket >= ticket) return;
+  await new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(ticket); reject(new Error('Command timed out.')); }, 1500);
+    pending.set(ticket, {resolve:() => {clearTimeout(timer);resolve();}, reject:error => {clearTimeout(timer);reject(error);}});
+  });
+}
+async function act(action) {
+  if (busy || stopping || !online) return;
+  busy = true;
+  byId('error').textContent = '';
+  render();
+  try { await action(actionGeneration); }
+  catch (error) { if (error.message !== 'Stopped.') { fail(error.message); stop(); } }
+  finally { busy = false; render(); }
+}
+function stop() {
+  ++actionGeneration;
+  if (!token) return;
+  stopping = true;
+  for (const entry of pending.values()) entry.reject(new Error('Stopped.'));
+  pending.clear();
+  render();
+  return fetch('/api/command', {method:'POST',headers:{'X-Control-Token':token,'Content-Type':'text/plain'},body:'0',keepalive:true,signal:AbortSignal.timeout(1200)})
+    .catch(() => fail('Connection lost.'))
+    .finally(() => {stopping = false; render();});
+}
+for (const button of document.querySelectorAll('[data-motor]')) button.addEventListener('click', () => act(() => send('qwer'[+button.dataset.motor-1])));
+for (const button of document.querySelectorAll('[data-duty]')) button.addEventListener('click', () => act(async generation => {
+  const target = +button.dataset.duty;
+  // Work only while the selected motor is idle; every edit disarms.
+  for (let i = 0; i < 3 && state.duty !== target; ++i) {
+    if (stopping || !online || generation !== actionGeneration) return;
+    await send(state.duty < target ? '+' : '-');
+  }
+}));
+byId('arm').addEventListener('click', () => act(() => send('a')));
+byId('direction-a').addEventListener('click', () => act(() => send('1')));
+byId('direction-b').addEventListener('click', () => act(() => send('2')));
+byId('stop').addEventListener('click', stop);
+document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+window.addEventListener('pagehide', stop);
+async function pollLoop() { if (!document.hidden) await poll(); setTimeout(pollLoop, 250); }
+pollLoop();
+</script>
+</body>
+</html>
