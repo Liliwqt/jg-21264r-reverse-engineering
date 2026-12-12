@@ -32,7 +32,7 @@ config GPIO_BENCH_CAR_CONTROL
     depends on GPIO_BENCH_FOUR_MOTOR_PWM && GPIO_BENCH_PHONE_CONTROL
     default n
     help
-        Arrow pad and keyboard control. Defaults: M1/M3 left, M2/M4 right,
+        Arrow pad and keyboard control. Defaults: M1 left, M2 right, M3/M4 unused,
         A forward. Wheel setup is adjustable in the browser for this boot.
         Release, disconnect, or 350 ms without drive commands stops outputs.
         This is combined drive mode, separate from the single-motor bench.

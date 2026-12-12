@@ -11,14 +11,14 @@ flowchart TD
     HTTP -->|Token + bounded parser| QUEUE[Latest-command queue]
     QUEUE --> TASK[Single output task]
     CLOCK[10 ms tick / disconnect stop] --> TASK
-    TASK --> CORE[car_state: mixing, lease, direction delay]
+    TASK --> CORE[car_state: mixing, lease, immediate duty]
     CORE --> LEDC[Eight LEDC lanes, one input per motor]
     LEDC --> DRIVERS[1k series + 10k pulldown / U1 + U2]
     TASK --> SNAPSHOT[Locked status snapshot]
     SNAPSHOT -->|HTTP status| PHONE
 ```
 
-The output task owns motor state and LEDC writes. HTTP and console handlers submit commands or stop notifications. The radio service stores only its generated Wi-Fi password in NVS; wheel assignments remain in RAM. GPIO pairs are M1 10/9, M2 46/3, M3 8/18 and M4 17/16. The owner authorized provisional side/direction assignments; hardware wheel roles remain unmeasured. See [phone controls](phone-control.md) for the protocol, mode selection and physical-test limits.
+The car mode requests the selected duty immediately, without ramping or a fixed reversal pause, as requested by the owner. The output task disables inactive lanes before enabling new ones. Stop requests zero. This output ordering does not sense current or establish that a shaft has stopped. The output task owns motor state and LEDC writes. HTTP and console handlers submit commands or stop notifications. The radio service stores only its generated Wi-Fi password in NVS; wheel assignments remain in RAM. GPIO pairs are M1 10/9, M2 46/3, M3 8/18 and M4 17/16. The owner authorized provisional side/direction assignments; hardware wheel roles remain unmeasured. See [phone controls](phone-control.md) for the protocol, mode selection and physical-test limits.
 
 **Earlier architecture proposal (2026-11-07):** the sections below retain the original integration plan; the current car runtime is described in the phone-control guide. This is a design boundary document, not a wiring schematic or a completed circuit.
 
@@ -160,3 +160,8 @@ These are module boundaries for a future implementation; the standalone bench pr
 | Validation | Unpowered tracing first, then bounded power/logic checks, then unloaded motor tests |
 
 The [verification plan](verification-plan.md) defines what closes each uncertainty.
+
+
+## Current two-motor controls (2026-12-10)
+
+The owner requested M1 left, M2 right and M3/M4 temporarily unused. GPIO assignments remain unchanged. The embedded page tracks each pointer/key separately and combines the held controls into one motion command. Forward with Left/Right pauses the inside group and drives the outside group forward; reverse combinations drive the same outside group backward. Releasing one input recomputes the command from the others. Stop, pointer cancellation and page loss clear the set. The pure C planner keeps unused lanes LOW; Wheel setup can re-enable them until restart. Power is applied immediately without a ramp or fixed reversal pause; the 350 ms drive lease remains. This is locally verified software behavior; chassis motion and supply cutoff need physical testing.

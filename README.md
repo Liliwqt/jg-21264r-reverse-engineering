@@ -4,9 +4,15 @@ An ESP32-S3 N16R8 replacement for the missing remote on a JG-21264R RC car board
 
 ## Current status
 
+**2026-12-11 power update:** the owner now reports one battery shared by the motor board and ESP32, with battery positive directly on ESP32 3V3. Disconnect that raw-cell feed; repeat using USB for ESP32, protected battery output for the RC board and common ground. This repeat is pending. Local software checks send/plan full duty at 100%, but do not establish the flashed image or physical GPIO behavior.
+
+**2026-12-10:** immediate reversals at 100% reportedly cut out the HW-107 output while ESP32 stays connected on USB. The owner corrected the readings: HW-107 B+/B− stays around 3.7 V; OUT+/OUT− falls to about 1 V and recovers automatically. Its charging USB is unplugged. The 50% comparison with full stopping is reported stable. Motor-current surges are suspected; a defective module or exact trip current is not confirmed. See the [bench record](docs/bench-record.md#2026-12-10-rapid-direction-changes-cut-out-the-rc-board).
+
+At the owner's request, the local build applies **the selected power immediately, with no ramp or fixed reversal pause**. Release requests zero output. The output task disables inactive inputs before enabling new ones. This update needs flashing and physical testing; the reported HW-107 reversal cutoff remains unresolved.
+
 The owner reported all motors working on **2026-12-07**, after the serial retest and instructions to increase duty to 50%. All eight control inputs and four output pairs are mapped, U3 is removed, and the permanent eight-GPIO wiring and 16 resistors are reported soldered. The earlier M2 fault's cause remains unidentified.
 
-The latest local firmware is an [RC arrow-pad remote](docs/phone-control.md): hold forward, reverse, left or right to drive; release to stop. It starts at 50% power and has adjustable wheel assignments. The ESP-IDF build and host/browser checks passed. This new combined mode still needs flashing and physical phone/car testing.
+The latest local firmware is an [RC arrow-pad remote](docs/phone-control.md): hold forward or reverse and add left/right with a second finger or keyboard arrow to steer; release all controls to stop. Defaults are M1 left, M2 right, with M3/M4 temporarily disabled. It starts at 50% power and has adjustable wheel assignments. The ESP-IDF build and host/browser checks passed. The owner now reports phone connection and control use; full combined-drive/load/reset validation remains incomplete.
 
 The earlier individual-channel results are:
 
@@ -32,9 +38,9 @@ The [bench record](docs/bench-record.md) contains the builder's readings and tes
 
 ## Next steps
 
-1. Flash with the RC battery disconnected and confirm `RC CAR REMOTE READY` in Serial Monitor.
+1. Flash with the RC battery disconnected. Confirm `RC CAR REMOTE READY` and `DIRECT POWER: selected duty immediately | no ramp or fixed reversal delay` in Serial Monitor.
 2. Join the monitor-reported Wi-Fi network and open `http://192.168.4.1` on the phone. Keep computer USB power for the ESP32.
-3. Test with wheels clear, then adjust **Wheel setup** after assembly. Initial software assignments are M1/M3 left, M2/M4 right, A forward; the owner authorized these provisional choices.
+3. Test with wheels clear, then adjust **Wheel setup** after assembly. The owner requested M1 left, M2 right, M3/M4 unused, A forward. Re-enable M3/M4 in Wheel setup when needed; setup resets on restart.
 
 The owner reports all 16 resistors placed and the GPIO wiring soldered. Another photo and the proposed passive checks were skipped. GPIO3/46 are strapping pins; the exact development board and reset behavior remain unconfirmed. Simultaneous motor operation, rated load, reset/disconnect behavior, and coast versus active braking still need testing. The original radio, LED, and speaker circuits have not been fully traced; a manufacturer pinout for the driver ICs has not been verified.
 
@@ -42,7 +48,7 @@ The owner reports all 16 resistors placed and the GPIO wiring soldered. Another 
 
 ![Planned phone-to-motor control system](assets/diagrams/architecture.svg)
 
-The firmware serves touch and keyboard arrow controls with a 350 ms drive-command timeout. Left/right turns pause the inside motor group. Actual wheel positions, forward polarities and the chassis turning method will be established after assembly. The diagram shows the overall phone-to-driver path; the current implementation and limits are in the phone-control guide.
+The firmware serves touch and keyboard arrow controls with a 350 ms drive-command timeout. Forward + Left/Right works with two fingers or keyboard arrows. Turns pause the inside motor group; releasing the turn resumes the held forward/reverse command. Actual wheel positions, forward polarities and the chassis turning method will be established after assembly. The diagram shows the overall phone-to-driver path; the current implementation and limits are in the phone-control guide.
 
 ## Board photos
 
@@ -60,6 +66,7 @@ Original photos, taken before U3 removal:
 | [Motor map](docs/completed-motor-map.md) | Eight control inputs, U3 pad references, and four output pairs |
 | [Color and ASCII pin maps](docs/pin-map.md) | IC layout and recorded continuity groups |
 | [Bench record](docs/bench-record.md) | Measurements, wiring changes, and motor tests |
+| [Separate 27 MHz receiver](docs/27mhz-receiver.md) | Working and faulty TXM 8D423TS boards compared with a multimeter |
 | [Measurement history](docs/measurement-log.md) | Original tracing records and numbering corrections |
 | [ESP-IDF firmware](firmware/gpio_bench/README.md) | Build, flash, and serial-console instructions |
 | [Phone controls](docs/phone-control.md) | Arrow controls, wheel setup, stopping behavior, and power requirements |
@@ -67,6 +74,8 @@ Original photos, taken before U3 removal:
 | [Motor test procedure](docs/motor-bench.md) | Arming and testing one channel at a time |
 | [Interface board](docs/interface-board.md) | Resistors, connectors, and wiring checks |
 | [Architecture](docs/architecture.md) | Planned control software and power connections |
+| [Drivetrain gearing discussion](docs/drivetrain-gearing.md) | Weak-start observations, gear-reduction trade-offs and open design questions |
+| [Glossary](GLOSSARY.md) | Drive-channel, voltage and wheel-drive terminology |
 | [Verification plan](docs/verification-plan.md) | Remaining hardware and integration checks |
 | [References](docs/references.md) | Sources and component-identification notes |
 | [Project log](PROJECT_LOG.md) | Change history and checks run |

@@ -266,18 +266,18 @@
       "url": "http://192.168.4.1",
       "network_name": "JG-21264R- plus MAC suffix",
       "password": "Generated per-device, stored in NVS, printed in monitor; actual value not recorded here.",
-      "motion": "Hold forward/reverse/left/right for combined motor control; release stops. Default 50% power; provisional configurable left/right/A/B assignments.",
-      "stopping": "Release/Stop/Space, page hide/focus loss, Wi-Fi departure, 350 ms drive-command timeout requiring release, 200 ms command age rejection, sequence-ordered stop; 50 ms direction-change LOW interval.",
-      "physical_test": null,
+      "motion": "M1 left/M2 right; M3/M4 unused by default. Hold forward/reverse with left/right using two fingers or keyboard arrows; release all stops. Defaults restored on restart; RAM Wheel setup can re-enable motors.",
+      "stopping": "Release/Stop/Space/page loss/disconnect, 350 ms drive lease, 200 ms command freshness and ordered stop unchanged; stops are immediate requests, pending reversals cancelled.",
+      "physical_test": "Owner reports joining ESP Wi-Fi and using direction controls; rapid changes cut out RC board while ESP remains connected. Full validation incomplete; exact image identity/reset logs not newly captured.",
       "reference": "docs/phone-control.md",
       "locally_built": true,
-      "local_verification": "ESP-IDF build, strict host state/parser tests and real-page browser harness checked; simulated transport, no physical AP/GPIO/car evidence."
+      "local_verification": "2026-12-11 read-only audit: strict C11 car-state/response suites passed, including full duty at100%; actual-page/mock-HTTP browser sent duty100 on initial and repeated commands, then Stop. Local DIRECT POWER binary is fresh. Flashed identity, native GPIO/LEDC and physical cause remain unverified."
     },
     "portable_esp32_power": {
       "available": "Owner reports only nominal 3.7 V battery; no 5 V boost/USB module.",
       "board_model": null,
-      "status": "Unresolved; retain computer USB power for phone-control testing.",
-      "restriction": "Raw cell not connected to 3V3; exact VIN/VOUT labels not verified."
+      "status": "Latest owner report (2026-12-11): shared battery directly connected to ESP32 3V3. Instructed to disconnect raw feed and repeat with USB ESP power; removal/retest not yet confirmed. Earlier USB-only setup is historical.",
+      "restriction": "Raw cell must not directly feed ESP32 3V3 or remain attached there during USB use. ESP32-S3 supply maximum 3.6 V; exact carrier/regulator remains unidentified."
     },
     "active_motor_fault": {
       "reported_date": "2026-12-06",
@@ -351,21 +351,73 @@
       "configuration": "CONFIG_GPIO_BENCH_CAR_CONTROL=y; stop-only disabled",
       "default_power_percent": 50,
       "default_left_motors": [
-        "M1",
-        "M3"
+        "M1"
       ],
       "default_right_motors": [
-        "M2",
-        "M4"
+        "M2"
       ],
       "default_forward_input": "A",
-      "assignment_evidence": "Owner authorized arbitrary assignments while disassembled; not measured wheel mapping.",
+      "assignment_evidence": "Owner requested M1 left, M2 right and M3/M4 temporarily unused on 2026-12-10; physical forward polarity remains unmeasured.",
       "wheel_setup_persistence": "RAM only; defaults on restart.",
-      "turn_behavior": "Outside side forward, inside side LOW",
+      "turn_behavior": "Held forward/reverse plus left/right drives outside group in requested direction; inside group LOW. Releasing turn resumes held straight command.",
       "drive_timeout_ms": 350,
-      "direction_change_interval_ms": 50,
-      "physical_test": null,
-      "reference": "docs/phone-control.md"
+      "direction_change_interval_ms": 0,
+      "physical_test": "Both direct-drive wheels need a push at selected 100% with current shared raw-cell-to-3V3 setup reported. Repeat with USB ESP power and confirmed DIRECT POWER banner pending.",
+      "reference": "docs/phone-control.md",
+      "power_ramp_zero_to_full_ms": 0,
+      "default_unused_motors": [
+        "M3",
+        "M4"
+      ],
+      "combined_controls": "Track independent touch pointers/keyboard keys; release removes one input; Stop/cancel/page loss clears all. Forward+reverse stops; left+right cancels steering.",
+      "power_response": "Selected duty requested immediately on starts, changes and reversals; no ramp or fixed reversal pause."
+    },
+    "rapid_direction_cutoff": {
+      "reported_date": "2026-12-10",
+      "trigger": "Rapid forward/reverse button changes",
+      "initial_description": "ESP32 restarts; no reset log supplied.",
+      "latest_clarification": "Owner reports RC board loses power while ESP32 remains connected.",
+      "latest_esp_power": "USB; battery-positive connection removed from 3V3 according to owner.",
+      "rc_supply_during_fault_volts": 1.0,
+      "recovery_behavior": "Owner reports automatic gradual rise at RC B+/B−, with battery remaining connected; waits for roughly 3 to 3.7 V before trying again.",
+      "cause": "Reversal-current-related HW-107 output protection event suspected from owner comparison; no current/trip threshold or defective component confirmed.",
+      "firmware_change": {
+        "status": "Owner requested removing the ramp after the ramp-only checkpoint. Current build requests selected duty immediately, with no fixed reversal delay; physical cutoff remains unresolved.",
+        "physical_input_reversal_guard_ms": 0,
+        "ramp_zero_to_full_ms": 0,
+        "stop": "Zero requested without ramp-down; no delayed reversal remains.",
+        "protection_limit": "Does not measure or raise HW-107 current capability.",
+        "owner_preference": "No ramping power and no fixed delay in either direction."
+      },
+      "reference": "docs/bench-record.md#2026-12-10-rapid-direction-changes-cut-out-the-rc-board",
+      "battery_disconnected_output_volts": null,
+      "battery_connected_output_during_fault_volts": null,
+      "rc_battery_connected_during_recovery": true,
+      "external_voltage_report_volts": 3.7,
+      "external_voltage_measurement_limit": "Owner later discloses charging module; direct cell versus module-output location, module wiring and charging state unconfirmed. Not established as isolated unloaded cell voltage.",
+      "charging_module": {
+        "model": "HW-107 (PCB marking visible in owner photo)",
+        "owner_report": "It was connected on charging module.",
+        "battery_pad_connections": "Owner confirms middle B+/B− wires go to battery; not independently traced.",
+        "load_pad_connections": "Owner confirms outer OUT+/OUT− wires go to RC board; not independently traced.",
+        "usb_charging_connected": false,
+        "circuit_identification": "Layout consistent with protected 4056-type single-cell charger; exact IC identities and ratings not fully readable.",
+        "pad_order_in_photo_top_to_bottom": [
+          "OUT+",
+          "B+",
+          "B-",
+          "OUT-"
+        ],
+        "photo_observations": "Exposed/frayed strands near wire pads; actual short or bad joint not established."
+      },
+      "reported_cell_after_event_volts": 3.7,
+      "reported_module_b_plus_to_b_minus_after_event_volts": 3.7,
+      "reported_module_out_plus_to_out_minus_after_event_volts": 1.0,
+      "module_input_probe_pair_owner_confirmed": "Red B+, black B−",
+      "measurement_limit": "Latest owner correction supersedes prior input-side 1 V report. No synchronized capture, motor current, trip threshold or component fault measurement.",
+      "module_b_input_1v_report_retracted": true,
+      "module_b_input_correction": "Owner explicitly corrects earlier report: B+/B− do not fall to 1 V; only OUT+/OUT− falls. Battery-side voltage remains around the previously reported 3.7 V.",
+      "owner_controlled_comparison": "Owner reports 50% with full stopping stable; 100% held a few seconds then immediate release/opposite direction triggers cutoff in both directions."
     }
   },
   "chips": [

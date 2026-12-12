@@ -67,10 +67,10 @@ summary { cursor:pointer; min-height:48px; padding:8px 0; font-weight:600; }
 <button id="right" data-drive="R" type="button" aria-label="Right, hold to turn" disabled><span class="arrow" aria-hidden="true">→</span><span class="label">Right</span></button>
 <button id="back" data-drive="B" type="button" aria-label="Reverse, hold to drive" disabled><span class="arrow" aria-hidden="true">↓</span><span class="label">Reverse</span></button>
 </div>
-<p id="hold-help" class="note">Hold an arrow to drive. Release to stop. Keyboard: arrow keys to drive, Space to stop.</p>
+<p id="hold-help" class="note">Hold Forward + Left or Right to steer. Use two fingers or keyboard arrows. Release a turn to continue straight; release all to stop. Space stops.</p>
 <details>
 <summary>Wheel setup</summary>
-<p class="note">Provisional: M1/M3 left, M2/M4 right, A forward. Adjust after assembly, viewed from behind the car. Turns pause the inside wheels. Setup resets to these defaults when the ESP32 restarts.</p>
+<p class="note">Defaults: M1 left, M2 right, M3/M4 unused, A forward. Sides are viewed from behind the car. Re-enable M3/M4 here when needed. Turns pause the inside wheels. Setup resets to these defaults when the ESP32 restarts.</p>
 <form id="mapping">
 <fieldset id="mapping-fields" disabled>
 <div class="mapping-row mapping-head" aria-hidden="true"><span></span><span>Side</span><span>Forward input</span></div>
@@ -84,9 +84,10 @@ summary { cursor:pointer; min-height:48px; padding:8px 0; font-weight:600; }
 <script>
 'use strict';
 const byId=id=>document.getElementById(id);
-const names={S:'Stopped',F:'Forward',B:'Reverse',L:'Turning left',R:'Turning right'};
+const names={S:'Stopped',F:'Forward',B:'Reverse',L:'Turning left',R:'Turning right',H:'Reversing left',J:'Reversing right'};
 let online=false,token='',sequence=0,duty=50,held=null,generation=0,saving=false,initialized=false;
 let board=null;
+const inputs=new Map();
 for(let motor=1;motor<=4;motor++) {
   const row=document.createElement('div'); row.className='mapping-row';
   row.innerHTML=`<span>M${motor}</span><select id="side-${motor}" aria-label="M${motor} side"><option value="L">Left</option><option value="R">Right</option><option value="X">Unused</option></select><select id="forward-${motor}" aria-label="M${motor} forward input"><option value="A">A</option><option value="B">B</option></select>`;
@@ -95,15 +96,16 @@ for(let motor=1;motor<=4;motor++) {
 function render() {
   for(const button of document.querySelectorAll('[data-drive]')) {
     button.disabled=!online||saving;
-    button.setAttribute('aria-pressed',String(held?.direction===button.dataset.drive));
+    button.setAttribute('aria-pressed',String([...inputs.values()].includes(button.dataset.drive)));
   }
-  byId('speeds').disabled=!online||saving||!!held;
-  byId('mapping-fields').disabled=!online||saving||!!held;
+  byId('speeds').disabled=!online||saving||inputs.size>0;
+  byId('mapping-fields').disabled=!online||saving||inputs.size>0;
   for(const button of document.querySelectorAll('[data-duty]')) button.setAttribute('aria-pressed',String(+button.dataset.duty===duty));
-  byId('status').textContent=!online?'Disconnected':saving?'Applying setup…':names[board?.direction]||'Stopped';
+  const motion=names[board?.direction]||'Stopped';
+  byId('status').textContent=!online?'Disconnected':saving?'Applying setup…':motion;
   byId('detail').textContent=online?`${duty}% power · release to stop`:'Join the car’s Wi-Fi and open 192.168.4.1.';
 }
-function cancelHold() { held=null; ++generation; }
+function cancelHold() { inputs.clear(); held=null; ++generation; }
 async function post(kind,value=duty,mapping='') {
   if(!token) throw new Error('Waiting for the board.');
   if(sequence>=4294967295) throw new Error('Restart the ESP32 to reset the command counter.');
@@ -122,28 +124,46 @@ function stop() {
 }
 async function driveLoop(run) {
   if(run!==generation||!held||!online) return;
-  try { await post(held.direction); }
+  try { await post(held); }
   catch(error) { if(run===generation) disconnect(error.message); return; }
   if(run===generation&&held) setTimeout(()=>driveLoop(run),100);
 }
+function combinedDirection() {
+  const down=new Set(inputs.values());
+  if(down.has('F')&&down.has('B')) return 'S';
+  const turn=down.has('L')!==down.has('R')?(down.has('L')?'L':'R'):null;
+  if(down.has('B')) return turn==='L'?'H':turn==='R'?'J':'B';
+  return turn||(down.has('F')?'F':'S');
+}
+function updateInputs() {
+  const direction=combinedDirection();
+  if(direction===held) { render(); return; }
+  held=direction==='S'?null:direction;
+  const run=++generation; render();
+  if(held) driveLoop(run);
+  else if(token) post('S',0).catch(()=>disconnect('Connection lost. Controls disabled.'));
+}
 function start(direction,source) {
-  if(!online||saving||held) return;
-  byId('error').textContent=''; held={direction,source}; const run=++generation; render(); driveLoop(run);
+  if(!online||saving||inputs.has(source)) return;
+  byId('error').textContent=''; inputs.set(source,direction); updateInputs();
+}
+function release(source) {
+  if(inputs.delete(source)) updateInputs();
 }
 for(const button of document.querySelectorAll('[data-drive]')) {
   button.addEventListener('pointerdown',event=>{
-    if(event.button!==0||held) return;
+    if(event.button!==0||!online||saving) return;
     event.preventDefault(); button.setPointerCapture(event.pointerId);
     start(button.dataset.drive,`pointer-${event.pointerId}`);
   });
-  for(const type of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(type,event=>{
-    if(held?.source===`pointer-${event.pointerId}`) stop();
+  button.addEventListener('pointerup',event=>release(`pointer-${event.pointerId}`));
+  for(const type of ['pointercancel','lostpointercapture']) button.addEventListener(type,event=>{
+    if(inputs.has(`pointer-${event.pointerId}`)) stop();
   });
   button.addEventListener('contextmenu',event=>event.preventDefault());
   button.addEventListener('keydown',event=>{
     if(event.key==='Enter'&&!event.repeat) { event.preventDefault(); start(button.dataset.drive,'Enter'); }
   });
-  button.addEventListener('keyup',event=>{ if(event.key==='Enter'&&held?.source==='Enter') stop(); });
 }
 const keys={ArrowUp:'F',ArrowDown:'B',ArrowLeft:'L',ArrowRight:'R'};
 window.addEventListener('keydown',event=>{
@@ -151,7 +171,10 @@ window.addEventListener('keydown',event=>{
   if(/INPUT|SELECT|TEXTAREA/.test(event.target.tagName)||event.ctrlKey||event.metaKey||event.altKey) return;
   if(keys[event.key]) { event.preventDefault(); if(!event.repeat) start(keys[event.key],event.key); }
 });
-window.addEventListener('keyup',event=>{ if(held?.source===event.key) { event.preventDefault(); stop(); } });
+window.addEventListener('keyup',event=>{
+  if(event.key==='Enter') release('Enter');
+  if(keys[event.key]) { event.preventDefault(); release(event.key); }
+});
 byId('stop').addEventListener('click',stop);
 for(const button of document.querySelectorAll('[data-duty]')) button.addEventListener('click',()=>{ stop(); duty=+button.dataset.duty; render(); });
 byId('mapping').addEventListener('submit',async event=>{
@@ -167,7 +190,7 @@ byId('mapping').addEventListener('submit',async event=>{
   } catch(error) { disconnect(error.message); }
   finally { saving=false; render(); }
 });
-window.addEventListener('blur',()=>{ if(held) stop(); });
+window.addEventListener('blur',()=>{ if(inputs.size) stop(); });
 window.addEventListener('pagehide',stop);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) stop(); });
 async function poll() {
@@ -184,7 +207,7 @@ async function poll() {
     }
     if(!online) { await post('S',0); byId('error').textContent=''; }
     online=true;
-    if(status.blocked&&held) { stop(); byId('error').textContent='Drive stopped. Release, then press again.'; }
+    if(status.blocked&&inputs.size) { stop(); byId('error').textContent='Drive stopped. Release, then press again.'; }
     render();
   } catch(error) { disconnect('Connection lost. Release the controls and reconnect.'); }
 }

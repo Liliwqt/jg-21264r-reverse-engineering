@@ -99,9 +99,16 @@ static void output_task(void *unused)
         uint16_t requested[CAR_LANES];
         car_duties(&state, requested);
         if (memcmp(requested, applied, sizeof(applied))) {
-            ESP_ERROR_CHECK(all_low());
+            /* Remove inactive lanes before any new lane is enabled. Duty-only
+             * changes keep the running PWM channel enabled. */
             for (unsigned i = 0; i < CAR_LANES; ++i) {
-                if (!requested[i]) continue;
+                if (applied[i] && !requested[i]) {
+                    const esp_err_t result = ledc_stop(LEDC_LOW_SPEED_MODE, (ledc_channel_t)i, 0);
+                    if (result != ESP_OK) { (void)all_low(); ESP_ERROR_CHECK(result); }
+                }
+            }
+            for (unsigned i = 0; i < CAR_LANES; ++i) {
+                if (!requested[i] || requested[i] == applied[i]) continue;
                 esp_err_t result = ledc_set_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)i, requested[i]);
                 if (result == ESP_OK) result = ledc_update_duty(LEDC_LOW_SPEED_MODE, (ledc_channel_t)i);
                 if (result != ESP_OK) { (void)all_low(); ESP_ERROR_CHECK(result); }
@@ -130,10 +137,10 @@ static esp_err_t status_get(httpd_req_t *request)
 {
     car_state_t state;
     read_state(&state);
-    static const char directions[] = "SFBLR";
-    char json[300];
-    snprintf(json, sizeof(json), "{\"direction\":\"%c\",\"duty\":%u,\"sequence\":%lu,\"processed\":%lu,\"blocked\":%s,\"mapping\":[\"%c%c\",\"%c%c\",\"%c%c\",\"%c%c\"],\"token\":\"%s\"}",
-        directions[state.direction], state.duty, (unsigned long)highest_sequence,
+    static const char directions[] = "SFBLRHJ";
+    char json[384];
+    snprintf(json, sizeof(json), "{\"direction\":\"%c\",\"phase\":\"%s\",\"duty\":%u,\"sequence\":%lu,\"processed\":%lu,\"blocked\":%s,\"mapping\":[\"%c%c\",\"%c%c\",\"%c%c\",\"%c%c\"],\"token\":\"%s\"}",
+        directions[state.direction], car_phase(&state), state.duty, (unsigned long)highest_sequence,
         (unsigned long)state.sequence, (state.requires_release || stop_blocked()) ? "true" : "false",
         state.config.side[0], state.config.forward[0], state.config.side[1], state.config.forward[1],
         state.config.side[2], state.config.forward[2], state.config.side[3], state.config.forward[3], token);
@@ -294,8 +301,9 @@ void app_main(void)
     ESP_ERROR_CHECK(commands ? ESP_OK : ESP_ERR_NO_MEM);
     ESP_ERROR_CHECK(xTaskCreate(output_task, "car_output", 4096, NULL, 5, &output_handle) == pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
     puts("JG-21264R RC CAR | M1=10/9 M2=46/3 M3=8/18 M4=17/16 | outputs LOW");
-    puts("Provisional: M1/M3 left, M2/M4 right, A forward | default power 50%");
-    puts("Hold arrows to drive; release/350 ms command timeout stops. Serial: any character stops.");
+    puts("Wheel setup: M1 left, M2 right, M3/M4 unused, A forward | default power 50%");
+    puts("Hold Forward + Left/Right to steer; release all/350 ms command timeout stops. Serial: any character stops.");
+    puts("DIRECT POWER: selected duty immediately | no ramp or fixed reversal delay");
     start_network();
     setvbuf(stdin, NULL, _IONBF, 0);
     for (;;) {

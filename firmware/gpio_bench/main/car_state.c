@@ -4,7 +4,7 @@
 
 void car_init(car_state_t *state)
 {
-    *state = (car_state_t){.config = {{'L','R','L','R'}, {'A','A','A','A'}}, .duty = 50};
+    *state = (car_state_t){.config = {{'L','R','X','X'}, {'A','A','A','A'}}, .duty = 50};
 }
 
 bool car_config_valid(const car_config_t *config)
@@ -35,7 +35,7 @@ static bool number(const char **cursor, uint32_t maximum, uint32_t *value)
     return true;
 }
 
-/* Drive: sequence,F/B/L/R/S,duty. Setup: sequence,C,0,LA,RA,LA,RA. */
+/* Drive: sequence,F/B/L/R/H/J/S,duty (H/J: reverse left/right). Setup: sequence,C,0,LA,RA,LA,RA. */
 bool car_parse_command(const char *body, car_command_t *command)
 {
     car_command_t parsed = {0};
@@ -43,7 +43,7 @@ bool car_parse_command(const char *body, car_command_t *command)
     uint32_t duty;
     if (!number(&p, UINT32_MAX, &parsed.sequence) || parsed.sequence == 0 || *p++ != ',') return false;
     parsed.kind = *p;
-    if (!*p || !strchr("FBLRSC", *p++) || *p++ != ',') return false;
+    if (!*p || !strchr("FBLRHJSC", *p++) || *p++ != ',') return false;
     if (!number(&p, 100, &duty)) return false;
     parsed.duty = duty;
     if (parsed.kind == 'C') {
@@ -64,10 +64,27 @@ bool car_parse_command(const char *body, car_command_t *command)
     return true;
 }
 
+static void plan(const car_state_t *state, car_direction_t direction,
+                 uint16_t targets[CAR_LANES])
+{
+    memset(targets, 0, sizeof(*targets) * CAR_LANES);
+    if (direction == CAR_STOP) return;
+    for (unsigned i = 0; i < CAR_MOTORS; ++i) {
+        const char side = state->config.side[i];
+        if (side == 'X' ||
+            ((direction == CAR_LEFT || direction == CAR_BACK_LEFT) && side != 'R') ||
+            ((direction == CAR_RIGHT || direction == CAR_BACK_RIGHT) && side != 'L')) continue;
+        unsigned input = state->config.forward[i] == 'B';
+        if (direction == CAR_BACK || direction == CAR_BACK_LEFT || direction == CAR_BACK_RIGHT) input ^= 1;
+        targets[i * 2 + input] = (uint16_t)(CAR_PWM_FULL * state->duty / 100);
+    }
+}
+
 void car_stop(car_state_t *state, int64_t now_us)
 {
-    if (state->direction != CAR_STOP) state->not_before_us = now_us + CAR_CHANGE_DELAY_US;
-    state->direction = state->pending = CAR_STOP;
+    (void)now_us;
+    memset(state->outputs, 0, sizeof(state->outputs));
+    state->direction = CAR_STOP;
     state->deadline_us = 0;
 }
 
@@ -76,9 +93,6 @@ void car_tick(car_state_t *state, int64_t now_us)
     if (state->deadline_us && now_us >= state->deadline_us) {
         car_stop(state, now_us);
         state->requires_release = true;
-    } else if (state->pending != CAR_STOP && now_us >= state->not_before_us) {
-        state->direction = state->pending;
-        state->pending = CAR_STOP;
     }
 }
 
@@ -110,6 +124,8 @@ bool car_accept(car_state_t *state, const car_command_t *command, int64_t now_us
     case 'B': direction = CAR_BACK; break;
     case 'L': direction = CAR_LEFT; break;
     case 'R': direction = CAR_RIGHT; break;
+    case 'H': direction = CAR_BACK_LEFT; break;
+    case 'J': direction = CAR_BACK_RIGHT; break;
     default: car_stop(state, now_us); return false;
     }
     if (command->duty < 25 || command->duty > 100 || command->duty % 25 ||
@@ -117,28 +133,25 @@ bool car_accept(car_state_t *state, const car_command_t *command, int64_t now_us
         car_stop(state, now_us);
         return false;
     }
-    if (state->direction != CAR_STOP && state->direction != direction) car_stop(state, now_us);
     state->duty = command->duty;
+    state->direction = direction;
+    /* Apply the selected duty without a ramp or timed reversal pause.
+     * The output task disables inactive lanes before enabling new lanes. */
+    plan(state, direction, state->outputs);
     state->deadline_us = now_us + CAR_WATCHDOG_US;
-    if (now_us < state->not_before_us) {
-        state->pending = direction;
-    } else {
-        state->direction = direction;
-        state->pending = CAR_STOP;
-    }
     return true;
 }
 
 void car_duties(const car_state_t *state, uint16_t duties[CAR_LANES])
 {
-    memset(duties, 0, sizeof(*duties) * CAR_LANES);
-    if (state->direction == CAR_STOP) return;
-    for (unsigned i = 0; i < CAR_MOTORS; ++i) {
-        const char side = state->config.side[i];
-        if (side == 'X' || (state->direction == CAR_LEFT && side != 'R') ||
-            (state->direction == CAR_RIGHT && side != 'L')) continue;
-        unsigned lane = state->config.forward[i] == 'B';
-        if (state->direction == CAR_BACK) lane ^= 1;
-        duties[i * 2 + lane] = (uint16_t)(1024 * state->duty / 100);
+    memcpy(duties, state->outputs, sizeof(state->outputs));
+}
+
+const char *car_phase(const car_state_t *state)
+{
+    bool active = false;
+    for (unsigned lane = 0; lane < CAR_LANES; ++lane) {
+        if (state->outputs[lane]) active = true;
     }
+    return active ? "RUNNING" : "STOPPED";
 }

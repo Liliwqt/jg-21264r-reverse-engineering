@@ -1,10 +1,12 @@
 # ESP32-S3 bench firmware
 
-The ignored local SDK configuration selects the [RC car arrow remote](../../docs/phone-control.md): stop-only off, four-motor PWM on, phone control on, car control on. It preserves GPIO pairs 10/9, 46/3, 8/18, 17/16 and starts at 50% power.
+The ignored local SDK configuration selects the [RC car arrow remote](../../docs/phone-control.md): stop-only off, four-motor PWM on, phone control on, car control on. It preserves GPIO pairs 10/9, 46/3, 8/18, 17/16 and starts at 50% power. Current defaults are M1 left, M2 right, M3/M4 unused; Wheel setup can re-enable them for the current boot.
 
-Keep the RC battery disconnected while flashing through UART. Serial Monitor prints **RC CAR REMOTE READY**, a `JG-21264R-XXXX` Wi-Fi name/password, and `http://192.168.4.1`. Join from the phone and hold an arrow to drive; release to stop. Use computer USB power until a suitable portable supply is available. The owner reported the preceding serial retest working; this combined mode has local verification and still needs a physical phone/car test.
+Keep the RC battery disconnected while flashing through UART. Serial Monitor prints **RC CAR REMOTE READY**, a `JG-21264R-XXXX` Wi-Fi name/password, and `http://192.168.4.1`. Join from the phone and hold Forward plus Left/Right with two fingers to steer; multiple keyboard arrows also work. Release the turn to travel straight, or all controls to stop. Use computer USB power until a suitable portable supply is available. The owner reported the preceding serial retest working; this combined mode has local verification and still needs a physical phone/car test.
 
 For a fresh configuration, enable four-motor PWM, Wi-Fi phone controls and **RC car arrow controls: hold to drive multiple motors** in menuconfig. Stop-only overrides every other mode. Disable car control for the previous single-motor phone bench; disable phone control too for the [serial retest](../../docs/four-motor-pwm.md#serial-retest-2026-12-07). Fresh defaults remain the standalone meter mode.
+
+The current car build prints `DIRECT POWER: selected duty immediately | no ramp or fixed reversal delay`. At the owner's request, both ramping and the fixed reversal pause are removed. Starts, turns, power changes and reversals request the selected duty immediately. The output task disables inactive lanes before enabling new lanes. Stops still request zero. The reported HW-107 reversal cutoff remains unresolved; this build needs flashing and physical testing.
 
 ## Earlier GPIO4/5 modes
 
