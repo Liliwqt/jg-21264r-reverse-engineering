@@ -14,11 +14,11 @@ Checkpoint recorded **2026-12-12**. Hardware observations are owner-reported; lo
 - Original motor-control reverse engineering: 12 continuity groups, four separate output pairs, one 16 MHz crystal and 47 IC pins recorded. U3 is removed; its numbers denote empty footprint pads. Earlier individual M1–M4 tests, including M1 output +3.89/−3.89/0 V, remain documented. Original radio/LED/speaker behavior and manufacturer driver specifications are outside that completed milestone.
 - Next: repeat the start test after removing the raw-cell 3V3 feed and powering ESP32 by USB, with RC protected battery power/common ground retained. Confirm the installed DIRECT POWER banner. The owner is considering independent gear reduction. Ratio and speed trade-off remain open. Motor starting and earlier HW-107 reversal cutoff remain unresolved.
 - Separate 27 MHz receiver (2026-12-12) — see [the comparison](docs/27mhz-receiver.md). Lead B remains lifted. Keep power disconnected pending the pad trace.
-- Previous publication — RC controls and documentation published as `9a56a35279a0403d1bacda0b9aad08ee8f699ac2` on `origin/main` (`Liliwqt/jg-21264r-reverse-engineering`) at the owner's request. Live remote-head verification matched the application commit. This log also records the publication; no physical phone/car verification is implied.
+- Published the two-motor controls, gearing notes and separate receiver comparison in `912c464` on `origin/main` on 2026-12-12.
 
 ## Active work
 
-- 2026-12-12 `root-hardware-push` is checking the car firmware, tests, map and docs and recording the separate receiver comparison in docs, README and this log. Closes with the dated publication entry.
+None. The receiver trace and car power checks remain open.
 
 ## Changes
 
@@ -160,3 +160,7 @@ Checkpoint recorded **2026-12-12**. Hardware observations are owner-reported; lo
 - 2026-12-12 — Prepared the two-motor controller and receiver notes for publication. README links to docs/27mhz-receiver.md, which records both receivers’ supply, idle and diode readings and the pending pad check. Updated docs/drivetrain-gearing.md with the wheel-off readings and the open gear choice. The JG-21264R firmware, tests, glossary, control guides and board state include the work described above.
 
   Verification — The local ESP-IDF 6.0.2 build passed (834,144 bytes). Five strict C11 host suites passed using the real state code. The pin-map renderer checked three views and 47 pins. A JSON comparison with the previous commit confirmed that only board_state changed. These checks ran without hardware. Physical readings came from the owner. Neither a flash nor a repair was verified.
+
+- 2026-12-12 — Closed `root-hardware-push`. Published 17 files in `912c46412aff3ad01a1d70810c2d9d930712ae02` on main. This follow-up updates PROJECT_LOG.md only.
+
+  Verification — Live `git ls-remote origin refs/heads/main` matched the published commit. Local `git diff --cached --check` and 90 Markdown link and image path checks passed. The receiver fault, weak starts and reversal cutoff remain unresolved.
